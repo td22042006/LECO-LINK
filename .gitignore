@@ -3,6 +3,7 @@ node_modules/
 data_app.sqlite
 data_app.sqlite-shm
 data_app.sqlite-wal
+server_db_snapshot.json
 public/uploads/media/*
 !public/uploads/media/.gitkeep
 .DS_Store

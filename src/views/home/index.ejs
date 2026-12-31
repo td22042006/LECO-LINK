@@ -419,9 +419,26 @@
                 </h3>
                 <p class="yc-product-desc"><%= item.description || 'Đặc sản OCOP chính gốc TP. Hồ Chí Minh, kiểm định chất lượng và truy xuất nguồn gốc rõ ràng.' %></p>
 
+                <div style="display:flex;align-items:baseline;justify-content:space-between;gap:6px;margin-bottom:10px;">
+                  <strong style="font-size:1.08rem;font-weight:800;color:#922724;"><%= (item.price && Number(item.price) > 0) ? (new Intl.NumberFormat('vi-VN').format(Number(item.price)) + 'đ') : 'Liên hệ' %></strong>
+                  <span style="font-size:0.74rem;color:#634948;font-weight:600;">/ <%= item.unit || 'Sản phẩm' %></span>
+                </div>
+
                 <div class="yc-product-actions">
-                  <a href="/ocop/<%= item.id %>" class="yc-btn-navy yc-btn-navy--sm btn-shimmer">
-                    Xem chi tiết
+                  <button type="button"
+                          class="yc-btn-navy yc-btn-navy--sm btn-shimmer"
+                          style="border:none;cursor:pointer;"
+                          data-add-cart="1"
+                          data-id="<%= item.id %>"
+                          data-name="<%= item.name %>"
+                          data-origin="<%= item.origin %>"
+                          data-price="<%= item.price || 0 %>"
+                          data-unit="<%= item.unit || 'Sản phẩm' %>"
+                          data-image="<%= item.image %>">
+                    <i class="fa-solid fa-cart-plus" aria-hidden="true"></i> Thêm giỏ
+                  </button>
+                  <a href="/ocop/<%= item.id %>" class="yc-heart-btn" title="Xem chi tiết <%= item.name %>" aria-label="Xem chi tiết <%= item.name %>">
+                    <i class="fa-solid fa-arrow-right" aria-hidden="true"></i>
                   </a>
                   <button type="button" class="yc-heart-btn" data-fav-id="<%= item.id %>" aria-label="Lưu yêu thích <%= item.name %>" aria-pressed="false">
                     <i class="fa-regular fa-heart" aria-hidden="true"></i>

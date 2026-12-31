@@ -47,20 +47,63 @@ const LocalityAdminController = {
     }
   },
 
-  // ── 1. Dashboard (Bình Lợi Admin Style) ─────────────────────────
+  // ── 1. Dashboard (100% Bình Lợi Admin Style + Analytics & Export) ─
   dashboard: (req, res) => {
     const locality = getLocalityOr404(req, res);
     if (!locality) return;
     const base = `/dia-phuong/${locality.id}`;
     const stats = microsite.getAdminLocalityStats(locality.id);
-    const pendingMerchants = microsite.getLocalityMerchants(locality.id).filter(m => m.merchant_status === 'pending');
-    const recentBookings = microsite.getLocalityAllBookings(locality.id).slice(0, 5);
+    const allMerchants = microsite.getLocalityMerchants(locality.id);
+    const pendingMerchants = allMerchants.filter(m => m.merchant_status === 'pending');
+    const allBookings = microsite.getLocalityAllBookings(locality.id);
+    const recentBookings = allBookings.slice(0, 5);
+    const allShops = microsite.getAdminLocalityShops(locality.id);
+    const allSpots = db.all('SELECT id, name, type, points, is_active FROM locality_spots WHERE locality_id = ? ORDER BY sort_order ASC', [locality.id]);
+    const { blStats, chartData, recentUsers } = microsite.getLocalityBinhLoiAnalytics(locality.id);
+
+    const estimatedRevenue = allBookings
+      .filter((b) => b.status !== 'cancelled')
+      .reduce((sum, b) => sum + ((parseInt(b.quantity, 10) || 1) * (parseInt(b.shop_price, 10) || 0)), 0);
+
+    const analytics = {
+      stats: { ...blStats, estimatedRevenue },
+      chartData,
+      shops: allShops.slice(0, 20).map((s) => ({
+        title: s.title,
+        price: parseInt(s.price, 10) || 0,
+        duration: s.duration || '',
+        status: s.approval_status || 'approved',
+        merchant: s.merchant_shop_name || s.merchant_name || locality.name
+      })),
+      spots: allSpots.map((s) => ({
+        name: s.name,
+        type: s.type || 'culture',
+        points: s.points || 50,
+        active: s.is_active ? 'Đang hiển thị' : 'Đang ẩn'
+      })),
+      merchants: allMerchants.map((m) => ({
+        name: m.shop_name || m.full_name,
+        owner: m.full_name,
+        email: m.email,
+        phone: m.shop_phone || m.phone || '',
+        status: m.merchant_status || 'unregistered'
+      })),
+      bookings: allBookings.slice(0, 30).map((b) => ({
+        shop_title: b.shop_title,
+        full_name: b.full_name,
+        phone: b.phone || '',
+        quantity: b.quantity || 1,
+        amount: (parseInt(b.quantity, 10) || 1) * (parseInt(b.shop_price, 10) || 0),
+        booking_date: b.booking_date || '',
+        status: b.status || 'confirmed'
+      }))
+    };
 
     res.render('microsite/admin/dashboard', {
       layout: 'microsite/admin/layout',
       title: `Dashboard - ${locality.name}`,
       adminPage: 'dashboard',
-      locality, base, user: req.user, stats, pendingMerchants, recentBookings
+      locality, base, user: req.user, stats, blStats, chartData, recentUsers, analytics, pendingMerchants, recentBookings
     });
   },
 
@@ -483,7 +526,7 @@ const LocalityAdminController = {
     if (!locality) return res.status(404).json({ success: false, message: 'Không tìm thấy địa phương.' });
     const {
       full_name, dob, id_card, shop_phone, shop_address,
-      shop_name, shop_category, shop_desc, business_license_image, shop_photos
+      shop_name, shop_category, shop_desc, business_license_image, ocop_certificate_image, shop_photos
     } = req.body;
 
     if (!full_name || !dob || !id_card || !shop_name || !shop_phone) {
@@ -514,13 +557,13 @@ const LocalityAdminController = {
     db.run(
       `UPDATE users
        SET full_name=?, dob=?, id_card=?, phone=?, shop_phone=?, shop_address=?,
-           shop_name=?, shop_category=?, shop_desc=?, business_license_image=?, shop_photos_json=?,
+           shop_name=?, shop_category=?, shop_desc=?, business_license_image=?, ocop_certificate_image=?, shop_photos_json=?,
            merchant_status='pending', merchant_note='', merchant_feedback=''
        WHERE id=?`,
       [
         full_name.trim(), dob.trim(), id_card.trim(), shop_phone.trim(), shop_phone.trim(), (shop_address || '').trim(),
         shop_name.trim(), (shop_category || 'Đặc sản OCOP & Workshop').trim(), (shop_desc || '').trim(),
-        business_license_image.trim(), JSON.stringify(photosArr), req.user.id
+        business_license_image.trim(), (ocop_certificate_image || '').trim(), JSON.stringify(photosArr), req.user.id
       ]
     );
     if (req.session.user) {

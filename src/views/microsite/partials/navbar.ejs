@@ -85,6 +85,15 @@
           onclick="event.preventDefault(); setAppLanguage('en')" style="font-size: 0.65rem; width: 28px; padding: 2px 0;">EN</button>
       </div>
 
+      <!-- Unified Shopping Cart Button -->
+      <button type="button" class="btn btn-sm btn-light border rounded-circle d-inline-flex align-items-center justify-content-center ocop-cart-nav-btn"
+              style="width: 34px; height: 34px;"
+              onclick="window.LecoOcopCart && window.LecoOcopCart.open()"
+              title="Giỏ hàng sản phẩm" aria-label="Mở giỏ hàng">
+        <i class="bi bi-cart3" style="font-size: 0.95rem; color: #1e293b;"></i>
+        <span class="ocop-cart-badge" data-cart-badge hidden>0</span>
+      </button>
+
       <% if (navUser) { %>
         <div class="dropdown">
           <a href="#" class="d-flex align-items-center gap-1 text-decoration-none p-1 rounded-pill" data-bs-toggle="dropdown"

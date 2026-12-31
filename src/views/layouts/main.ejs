@@ -122,8 +122,23 @@
   <%- include('../partials/footer') %>
   <%- include('../partials/support_widget') %>
 
+  <%
+    const _authAcc = (typeof currentVisitor !== 'undefined' && currentVisitor)
+      ? currentVisitor
+      : ((typeof currentUser !== 'undefined' && currentUser) ? currentUser : null);
+  %>
+  <script>
+    window.LECO_AUTH = <%- JSON.stringify(_authAcc ? {
+      loggedIn: true,
+      id: _authAcc.id || '',
+      name: _authAcc.full_name || '',
+      email: _authAcc.email || '',
+      phone: _authAcc.phone || ''
+    } : { loggedIn: false }) %>;
+  </script>
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
   <script src="/js/i18n-site.js?v=4"></script>
+  <script src="/js/ocop-cart.js?v=3"></script>
   <script src="/js/main.js?v=12"></script>
   <script src="/js/pwa.js?v=1"></script>
 </body>

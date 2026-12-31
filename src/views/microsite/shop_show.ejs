@@ -49,7 +49,34 @@
             </div>
 
             <h4 class="fw-bold mb-3 text-primary font-display">Thông tin sản phẩm & trải nghiệm</h4>
-            <div class="text-secondary mb-5" style="font-size: 1.05rem; line-height: 1.8;"><%= workshop.description %></div>
+            <div class="text-secondary mb-4" style="font-size: 1.05rem; line-height: 1.8;"><%= workshop.description %></div>
+
+            <!-- Quick Add to Unified Cart -->
+            <div class="d-flex flex-wrap gap-2 mb-4">
+              <button type="button"
+                      class="btn btn-success rounded-pill px-4 py-2 fw-bold"
+                      data-add-cart="1"
+                      data-id="ms-<%= workshop.id %>"
+                      data-name="<%= workshop.title %>"
+                      data-origin="<%= workshop.destination_name || locality.name %>"
+                      data-price="<%= workshop.price || 0 %>"
+                      data-unit="<%= workshop.duration || 'Sản phẩm' %>"
+                      data-image="<%= workshop.image || fallbackImg %>">
+                <i class="bi bi-cart-plus-fill me-2"></i> Thêm vào giỏ hàng
+              </button>
+              <button type="button"
+                      class="btn btn-outline-danger rounded-pill px-4 py-2 fw-bold"
+                      data-add-cart="1"
+                      data-buy-now="1"
+                      data-id="ms-<%= workshop.id %>"
+                      data-name="<%= workshop.title %>"
+                      data-origin="<%= workshop.destination_name || locality.name %>"
+                      data-price="<%= workshop.price || 0 %>"
+                      data-unit="<%= workshop.duration || 'Sản phẩm' %>"
+                      data-image="<%= workshop.image || fallbackImg %>">
+                <i class="bi bi-bag-check-fill me-2"></i> Mua ngay trong giỏ
+              </button>
+            </div>
 
             <!-- Booking Box -->
             <div class="mt-4 p-4 rounded-4 bg-light border">

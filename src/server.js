@@ -47,9 +47,9 @@ app.use(session({
 
 app.use(attachLocals);
 
-// Trigger debounced Supabase Cloud sync after any mutating request finishes
+// Trigger debounced Supabase Cloud sync after any mutating request finishes (skip read-only AI inference routes)
 app.use((req, res, next) => {
-  if (req.method !== 'GET' && req.method !== 'HEAD' && req.method !== 'OPTIONS') {
+  if (req.method !== 'GET' && req.method !== 'HEAD' && req.method !== 'OPTIONS' && !req.path.startsWith('/api/ai/')) {
     res.on('finish', () => {
       if (cloudSync.isConfigured() && res.statusCode < 500) {
         cloudSync.scheduleSync(200);

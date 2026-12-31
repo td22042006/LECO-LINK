@@ -48,12 +48,94 @@ const AdminController = {
     const localityOverview = microsite.getAllLocalityOverviewStats();
     const settings = db.getSettingsMap();
 
+    // Rich analytics for charts & Excel/Word/PDF exports
+    const allOcop = db.all('SELECT id, name, origin, stars, badge, price, unit, is_active FROM ocop_products ORDER BY sort_order ASC, created_at DESC');
+    const ocopByStars = { 5: 0, 4: 0, 3: 0 };
+    allOcop.forEach((p) => {
+      const st = parseInt(p.stars, 10) || 4;
+      if (st >= 5) ocopByStars[5]++;
+      else if (st === 4) ocopByStars[4]++;
+      else ocopByStars[3]++;
+    });
+
+    const totalSpots = localityOverview.reduce((s, l) => s + (l.stats?.spots || 0), 0);
+    const totalShops = localityOverview.reduce((s, l) => s + (l.stats?.shops || 0), 0);
+    const totalMerchants = localityOverview.reduce((s, l) => s + (l.stats?.merchants || 0), 0);
+    const totalLocBookings = localityOverview.reduce((s, l) => s + (l.stats?.bookings || 0), 0);
+    const totalCheckins = localityOverview.reduce((s, l) => s + (l.stats?.checkins || 0), 0);
+    const totalEvents = localityOverview.reduce((s, l) => s + (l.stats?.events || 0), 0);
+    const totalLocReviews = localityOverview.reduce((s, l) => s + (l.stats?.reviews || 0), 0);
+
+    const ocopOrders = db.getOcopOrders(50);
+    const ocopOrderCount = db.get('SELECT COUNT(*) as c FROM ocop_orders')?.c || 0;
+    const ocopOrderRevenue = db.get('SELECT COALESCE(SUM(total_amount), 0) as s FROM ocop_orders')?.s || 0;
+    const locBookingRevenue = db.get(`
+      SELECT COALESCE(SUM(COALESCE(b.quantity, 1) * COALESCE(s.price, 0)), 0) as s
+      FROM locality_shop_bookings b
+      LEFT JOIN locality_shops s ON s.id = b.shop_id
+      WHERE b.status != 'cancelled'
+    `)?.s || 0;
+    const visitorCount = db.get('SELECT COUNT(*) as c FROM locality_visitors')?.c || 0;
+    const itineraryCount = db.get('SELECT COUNT(*) as c FROM city_itineraries')?.c || 0;
+
+    const userRoleRows = db.all('SELECT role, COUNT(*) as c FROM users GROUP BY role');
+    const roleMap = { admin: 0, editor: 0, locality_admin: 0, merchant: 0 };
+    userRoleRows.forEach((r) => {
+      if (roleMap[r.role] !== undefined) roleMap[r.role] = r.c;
+    });
+
+    const analytics = {
+      ocopByStars,
+      ocopList: allOcop,
+      localities: localityOverview.map((l) => ({
+        id: l.id,
+        name: l.name,
+        area: l.area,
+        category: l.category || '',
+        spots: l.stats?.spots || 0,
+        shops: l.stats?.shops || 0,
+        merchants: l.stats?.merchants || 0,
+        pendingMerchants: l.stats?.pendingMerchants || 0,
+        bookings: l.stats?.bookings || 0,
+        events: l.stats?.events || 0,
+        reviews: l.stats?.reviews || 0,
+        checkins: l.stats?.checkins || 0
+      })),
+      totals: {
+        spots: totalSpots,
+        shops: totalShops,
+        merchants: totalMerchants,
+        bookings: totalLocBookings + ocopOrderCount,
+        locBookings: totalLocBookings,
+        ocopOrders: ocopOrderCount,
+        revenue: ocopOrderRevenue + locBookingRevenue,
+        checkins: totalCheckins,
+        events: totalEvents,
+        reviews: reviewCount + totalLocReviews,
+        visitors: visitorCount,
+        itineraries: itineraryCount
+      },
+      roles: {
+        cityAdmin: roleMap.admin + roleMap.editor,
+        localityAdmin: roleMap.locality_admin,
+        merchant: roleMap.merchant,
+        visitor: visitorCount
+      },
+      recentOcopOrders: ocopOrders.slice(0, 10)
+    };
+
     res.render('admin/dashboard', {
       layout: 'layouts/admin',
       title: 'Tổng quan Admin',
       adminPage: 'dashboard',
       user: req.user,
-      stats: { ocopCount, ocopTotal, locCount, locTotal, newsCount, reviewCount, userCount, partnerCount, unreadSupport },
+      stats: {
+        ocopCount, ocopTotal, locCount, locTotal, newsCount, reviewCount,
+        userCount, partnerCount, unreadSupport,
+        totalSpots, totalShops, totalOrders: totalLocBookings + ocopOrderCount,
+        totalRevenue: ocopOrderRevenue + locBookingRevenue
+      },
+      analytics,
       recentNews,
       recentLocalities,
       localityOverview,
@@ -108,12 +190,14 @@ const AdminController = {
 
   saveOcop: (req, res) => {
     try {
-      const { id, name, origin, stars, badge, image, fallback_image, description, highlights, sort_order, is_active } = req.body;
+      const { id, name, origin, stars, badge, price, unit, image, fallback_image, description, highlights, sort_order, is_active } = req.body;
       if (!name || !origin) {
         return res.status(400).json({ success: false, message: 'Vui lòng nhập tên sản phẩm và xuất xứ.' });
       }
       const starsInt = Math.min(5, Math.max(1, parseInt(stars, 10) || 5));
       const badgeText = (badge || '').trim() || `OCOP ${starsInt}★`;
+      const priceInt = Math.max(0, parseInt(String(price || '0').replace(/[^\d]/g, ''), 10) || 0);
+      const unitText = (unit || '').trim() || 'Sản phẩm';
       const highlightsList = Array.isArray(highlights)
         ? highlights
         : String(highlights || '').split(',').map((s) => s.trim()).filter(Boolean);
@@ -123,9 +207,9 @@ const AdminController = {
       if (id && db.get('SELECT id FROM ocop_products WHERE id = ?', [id])) {
         db.run(
           `UPDATE ocop_products
-           SET name = ?, origin = ?, stars = ?, badge = ?, image = ?, fallback_image = ?, description = ?, highlights_json = ?, sort_order = ?, is_active = ?, updated_at = CURRENT_TIMESTAMP
+           SET name = ?, origin = ?, stars = ?, badge = ?, price = ?, unit = ?, image = ?, fallback_image = ?, description = ?, highlights_json = ?, sort_order = ?, is_active = ?, updated_at = CURRENT_TIMESTAMP
            WHERE id = ?`,
-          [name.trim(), origin.trim(), starsInt, badgeText, image || '', fallback_image || image || '', description || '', JSON.stringify(highlightsList), sortInt, activeInt, id]
+          [name.trim(), origin.trim(), starsInt, badgeText, priceInt, unitText, image || '', fallback_image || image || '', description || '', JSON.stringify(highlightsList), sortInt, activeInt, id]
         );
         return res.json({ success: true, message: 'Đã cập nhật sản phẩm OCOP!' });
       }
@@ -135,9 +219,9 @@ const AdminController = {
         newId = `${newId}-${Date.now().toString().slice(-4)}`;
       }
       db.run(
-        `INSERT INTO ocop_products (id, name, origin, stars, badge, image, fallback_image, description, highlights_json, sort_order, is_active)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-        [newId, name.trim(), origin.trim(), starsInt, badgeText, image || '/images/hero/hcmc-skyline.jpg', fallback_image || image || '/images/hero/hcmc-skyline.jpg', description || '', JSON.stringify(highlightsList), sortInt, activeInt]
+        `INSERT INTO ocop_products (id, name, origin, stars, badge, price, unit, image, fallback_image, description, highlights_json, sort_order, is_active)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        [newId, name.trim(), origin.trim(), starsInt, badgeText, priceInt, unitText, image || '/images/hero/hcmc-skyline.jpg', fallback_image || image || '/images/hero/hcmc-skyline.jpg', description || '', JSON.stringify(highlightsList), sortInt, activeInt]
       );
       return res.json({ success: true, message: 'Đã thêm sản phẩm OCOP mới!' });
     } catch (err) {

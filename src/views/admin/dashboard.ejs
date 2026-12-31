@@ -1,14 +1,37 @@
-<div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-2">
+<%
+  const an = typeof analytics !== 'undefined' && analytics ? analytics : {
+    ocopByStars: { 5: 0, 4: 0, 3: 0 },
+    ocopList: [],
+    localities: [],
+    totals: { spots: 0, shops: 0, merchants: 0, bookings: 0, locBookings: 0, ocopOrders: 0, revenue: 0, checkins: 0, events: 0, reviews: 0, visitors: 0, itineraries: 0 },
+    roles: { cityAdmin: 1, localityAdmin: 0, merchant: 0, visitor: 0 },
+    recentOcopOrders: []
+  };
+  const fmtVnd = (n) => new Intl.NumberFormat('vi-VN').format(Number(n) || 0) + 'đ';
+%>
+
+<div class="d-flex justify-content-between align-items-start align-items-md-center mb-4 flex-wrap gap-3">
   <div>
-    <h4 class="fw-bold mb-1">Dashboard</h4>
-    <p class="mb-0" style="color: var(--admin-muted); font-size: 0.85rem;">Tổng quan hệ thống quản trị nội dung &amp; media LECO-LINK TP.HCM</p>
+    <h4 class="fw-bold mb-1">Dashboard Quản Trị Toàn Thành Phố</h4>
+    <p class="mb-0" style="color: var(--admin-muted); font-size: 0.85rem;">Tổng quan số liệu, biểu đồ phân tích hệ sinh thái Du lịch &amp; OCOP LECO-LINK TP.HCM</p>
   </div>
-  <div class="d-flex gap-2 flex-wrap">
-    <a href="/admin/media" class="btn btn-admin-primary rounded-pill px-4 py-2">
-      <i class="bi bi-cloud-arrow-up-fill me-1"></i> Upload Ảnh &amp; Video Toàn Web
+  <div class="d-flex gap-2 flex-wrap align-items-center">
+    <div class="btn-group shadow-sm rounded-pill overflow-hidden border bg-white" role="group" aria-label="Xuất báo cáo Dashboard">
+      <button type="button" class="btn btn-sm btn-light border-0 px-3 py-2 fw-bold text-success" onclick="exportCityDashboard('excel')" title="Xuất báo cáo số liệu ra Excel">
+        <i class="bi bi-file-earmark-excel-fill me-1"></i>Xuất Excel
+      </button>
+      <button type="button" class="btn btn-sm btn-light border-0 border-start px-3 py-2 fw-bold text-primary" onclick="exportCityDashboard('word')" title="Xuất báo cáo kèm biểu đồ ra Word">
+        <i class="bi bi-file-earmark-word-fill me-1"></i>Xuất Word
+      </button>
+      <button type="button" class="btn btn-sm btn-light border-0 border-start px-3 py-2 fw-bold text-danger" onclick="exportCityDashboard('pdf')" title="Xuất / In báo cáo kèm biểu đồ ra PDF">
+        <i class="bi bi-file-earmark-pdf-fill me-1"></i>Xuất PDF
+      </button>
+    </div>
+    <a href="/admin/media" class="btn btn-sm btn-admin-outline rounded-pill px-3 py-2">
+      <i class="bi bi-cloud-arrow-up-fill me-1"></i>Media Web
     </a>
-    <a href="/admin/settings" class="btn btn-admin-outline rounded-pill px-3 py-2">
-      <i class="bi bi-sliders me-1"></i> Chỉnh Nội dung &amp; Số liệu
+    <a href="/admin/settings" class="btn btn-sm btn-admin-primary rounded-pill px-3 py-2">
+      <i class="bi bi-sliders me-1"></i>Cấu hình
     </a>
   </div>
 </div>
@@ -59,10 +82,10 @@
   };
 </script>
 
-<!-- Stats Row -->
-<div class="row g-3 mb-4">
+<!-- Primary KPI Row -->
+<div class="row g-3 mb-3">
   <div class="col-md-3 col-6">
-    <div class="stat-card">
+    <div class="stat-card h-100">
       <div class="d-flex align-items-center gap-3">
         <div class="stat-icon" style="background: rgba(146,39,36,0.12); color: #922724;"><i class="bi bi-award-fill"></i></div>
         <div>
@@ -73,156 +96,129 @@
     </div>
   </div>
   <div class="col-md-3 col-6">
-    <div class="stat-card">
+    <div class="stat-card h-100">
       <div class="d-flex align-items-center gap-3">
         <div class="stat-icon" style="background: rgba(30,90,62,0.12); color: #1e5a3e;"><i class="bi bi-geo-alt-fill"></i></div>
         <div>
           <h3><%= stats.locCount %></h3>
-          <small>Địa phương &amp; Pin Bản đồ</small>
+          <small>Địa phương &amp; <%= an.totals.spots %> Điểm đến</small>
         </div>
       </div>
     </div>
   </div>
   <div class="col-md-3 col-6">
-    <div class="stat-card">
+    <div class="stat-card h-100">
       <div class="d-flex align-items-center gap-3">
-        <div class="stat-icon" style="background: rgba(59,130,246,0.12); color: #3b82f6;"><i class="bi bi-newspaper"></i></div>
+        <div class="stat-icon" style="background: rgba(59,130,246,0.12); color: #3b82f6;"><i class="bi bi-bag-check-fill"></i></div>
         <div>
-          <h3><%= stats.newsCount %></h3>
-          <small>Bài viết Tin tức</small>
+          <h3><%= an.totals.bookings %></h3>
+          <small>Đơn hàng · <%= fmtVnd(an.totals.revenue) %></small>
         </div>
       </div>
     </div>
   </div>
   <div class="col-md-3 col-6">
-    <div class="stat-card">
+    <div class="stat-card h-100">
       <div class="d-flex align-items-center gap-3">
         <div class="stat-icon" style="background: rgba(240,165,0,0.15); color: #d97706;"><i class="bi bi-people-fill"></i></div>
         <div>
           <h3><%= stats.userCount %></h3>
-          <small>Tài khoản Quản trị</small>
+          <small>Tài khoản · <%= an.totals.shops %> Shop</small>
         </div>
       </div>
     </div>
   </div>
 </div>
 
-<!-- Quick Upload Studio right on Dashboard (Instant Auto-Save!) -->
-<div class="chart-card mb-4">
-  <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
-    <div>
-      <h6 class="fw-bold mb-0"><i class="bi bi-images me-2" style="color:var(--admin-primary);"></i>Upload Ảnh &amp; Video Nhanh Cho Trang Chủ (Tự Lưu Ngay)</h6>
-      <small class="text-muted">Bấm chọn ảnh/video là cập nhật ngay lên trang chủ - hoặc mở <a href="/admin/media" class="fw-bold" style="color:var(--admin-primary);">Trung Tâm Media Toàn Web →</a> để đổi ảnh mọi mục.</small>
-    </div>
-    <a href="/admin/media" class="btn btn-sm btn-admin-outline rounded-pill px-3">
-      <i class="bi bi-grid-fill me-1"></i>Quản lý toàn bộ ảnh web
-    </a>
-  </div>
-  <div class="row g-3">
-    <div class="col-md-6 col-xl-3">
-      <div class="p-3 rounded-4 border bg-light h-100 d-flex flex-column gap-2">
-        <div class="d-flex justify-content-between align-items-center">
-          <span class="small fw-bold">Ảnh Nền Hero</span>
-          <span class="img-size-badge">1920×800</span>
-        </div>
-        <img id="dash_prev_hero" src="<%= (settings && settings.hero_bg_image) || '/images/hero/hcmc-skyline.jpg' %>" class="w-100 rounded-3 border" style="height:105px;object-fit:cover;" />
-        <button type="button" class="btn btn-sm btn-admin-primary rounded-pill mt-auto" onclick="dashQuickUpload(this,'setting','hero_bg_image','image','dash_prev_hero')">
-          <i class="bi bi-upload me-1"></i>Up Ảnh Hero
-        </button>
-      </div>
-    </div>
-    <div class="col-md-6 col-xl-3">
-      <div class="p-3 rounded-4 border h-100 d-flex flex-column gap-2" style="background:#fff9f8;border-color:rgba(146,39,36,0.3)!important;">
-        <div class="d-flex justify-content-between align-items-center">
-          <span class="small fw-bold text-danger"><i class="bi bi-camera-reels-fill me-1"></i>Bento Ô 2: Video</span>
-          <span class="img-size-badge">MP4 / YT</span>
-        </div>
-        <div id="dash_prev_bento_vid" class="w-100 rounded-3 border bg-dark text-white d-flex align-items-center justify-content-center overflow-hidden" style="height:105px;font-size:0.74rem;">
-          <% if (settings && settings.bento_video_url && !settings.bento_video_url.includes('youtu')) { %>
-            <video src="<%= settings.bento_video_url %>" muted autoplay loop playsinline style="width:100%;height:100%;object-fit:cover;"></video>
-          <% } else if (settings && settings.bento_video_url) { %>
-            <span class="px-2 text-center"><i class="bi bi-youtube text-danger fs-4 d-block"></i>Đã gắn YouTube</span>
-          <% } else { %>
-            <span class="px-2 text-center text-white-50"><i class="bi bi-play-circle fs-4 d-block mb-1"></i>Chưa có Video</span>
-          <% } %>
-        </div>
-        <button type="button" class="btn btn-sm btn-admin-primary rounded-pill mt-auto" onclick="dashQuickUpload(this,'setting','bento_video_url','video','dash_prev_bento_vid')">
-          <i class="bi bi-camera-video me-1"></i>Up Video Bento
-        </button>
-      </div>
-    </div>
-    <div class="col-md-6 col-xl-3">
-      <div class="p-3 rounded-4 border bg-light h-100 d-flex flex-column gap-2">
-        <div class="d-flex justify-content-between align-items-center">
-          <span class="small fw-bold">Bento Ô 1: Điểm đến</span>
-          <span class="img-size-badge">Tùy chọn</span>
-        </div>
-        <img id="dash_prev_bento1" src="<%= (settings && settings.bento_dest_image) || '/images/destinations/can-gio.jpg' %>" class="w-100 rounded-3 border" style="height:105px;object-fit:cover;" />
-        <button type="button" class="btn btn-sm btn-admin-outline rounded-pill mt-auto" onclick="dashQuickUpload(this,'setting','bento_dest_image','image','dash_prev_bento1')">
-          <i class="bi bi-upload me-1"></i>Up Ảnh Điểm Đến
-        </button>
-      </div>
-    </div>
-    <div class="col-md-6 col-xl-3">
-      <div class="p-3 rounded-4 border bg-light h-100 d-flex flex-column gap-2">
-        <div class="d-flex justify-content-between align-items-center">
-          <span class="small fw-bold">Bento Ô 3: OCOP</span>
-          <span class="img-size-badge">Tùy chọn</span>
-        </div>
-        <img id="dash_prev_bento3" src="<%= (settings && settings.bento_ocop_image) || '/images/hero/hcmc-skyline.jpg' %>" class="w-100 rounded-3 border" style="height:105px;object-fit:cover;" />
-        <button type="button" class="btn btn-sm btn-admin-outline rounded-pill mt-auto" onclick="dashQuickUpload(this,'setting','bento_ocop_image','image','dash_prev_bento3')">
-          <i class="bi bi-upload me-1"></i>Up Ảnh OCOP
-        </button>
-      </div>
+<!-- Secondary Micro-KPI Strip -->
+<div class="row g-3 mb-4">
+  <div class="col-6 col-md-3">
+    <div class="rounded-4 border bg-white px-3 py-2 d-flex justify-content-between align-items-center">
+      <span class="small text-muted"><i class="bi bi-newspaper me-1 text-primary"></i>Tin tức</span>
+      <strong class="small"><%= stats.newsCount %></strong>
     </div>
   </div>
-  <input type="file" id="dashQuickFile" class="d-none" />
+  <div class="col-6 col-md-3">
+    <div class="rounded-4 border bg-white px-3 py-2 d-flex justify-content-between align-items-center">
+      <span class="small text-muted"><i class="bi bi-chat-heart-fill me-1 text-danger"></i>Đánh giá</span>
+      <strong class="small"><%= an.totals.reviews %></strong>
+    </div>
+  </div>
+  <div class="col-6 col-md-3">
+    <div class="rounded-4 border bg-white px-3 py-2 d-flex justify-content-between align-items-center">
+      <span class="small text-muted"><i class="bi bi-qr-code-scan me-1 text-success"></i>Check-in QR</span>
+      <strong class="small"><%= an.totals.checkins %></strong>
+    </div>
+  </div>
+  <div class="col-6 col-md-3">
+    <div class="rounded-4 border bg-white px-3 py-2 d-flex justify-content-between align-items-center">
+      <span class="small text-muted"><i class="bi bi-building-check me-1 text-warning"></i>Đối tác</span>
+      <strong class="small"><%= stats.partnerCount %></strong>
+    </div>
+  </div>
 </div>
 
-<script>
-  let _dashPending = null;
-  const _dashInput = document.getElementById('dashQuickFile');
-  window.dashQuickUpload = function (btn, type, key, kind, prevId) {
-    _dashPending = { btn, type, key, kind, prevId };
-    _dashInput.accept = kind === 'video' ? 'video/mp4,video/webm,video/quicktime' : 'image/*';
-    _dashInput.value = '';
-    _dashInput.click();
-  };
-  _dashInput.addEventListener('change', async () => {
-    if (!_dashPending || !_dashInput.files || !_dashInput.files[0]) return;
-    const { btn, type, key, kind, prevId } = _dashPending;
-    const oldHtml = btn.innerHTML;
-    btn.disabled = true;
-    btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Đang tải...';
-    try {
-      let file = _dashInput.files[0];
-      if (kind === 'image' && typeof window.compressImage === 'function') {
-        file = await window.compressImage(file, 2000, 0.88);
-      }
-      const fd = new FormData();
-      fd.append('file', file);
-      fd.append('target_type', type);
-      fd.append('target_key', key);
-      const data = await window.uploadAdminFormWithProgress('/api/admin/media/assign', fd, (pct) => {
-        btn.innerHTML = `<span class="spinner-border spinner-border-sm me-1"></span>Đang tải ${pct}%...`;
-      });
-      const prevEl = document.getElementById(prevId);
-      if (prevEl) {
-        if (kind === 'video') {
-          prevEl.innerHTML = `<video src="${data.url}" muted autoplay loop playsinline style="width:100%;height:100%;object-fit:cover;"></video>`;
-        } else {
-          prevEl.src = data.url;
-        }
-      }
-      window.showAdminToast('Đã tải lên & cập nhật trực tiếp lên Trang Chủ!', 'success');
-    } catch (err) {
-      window.showAdminToast(err.message || 'Không thể tải lên', 'error');
-    } finally {
-      btn.disabled = false;
-      btn.innerHTML = oldHtml;
-    }
-  });
-</script>
+<!-- Analytics Charts Row 1 (Replaces old Quick Image Upload Studio) -->
+<div class="row g-4 mb-4">
+  <div class="col-lg-8">
+    <div class="chart-card h-100">
+      <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+        <div>
+          <h6 class="fw-bold mb-0"><i class="bi bi-bar-chart-fill me-2" style="color:var(--admin-primary);"></i>Quy Mô Hệ Sinh Thái Theo Địa Phương</h6>
+          <small class="text-muted">So sánh số Điểm tham quan, Sản phẩm Shop, Chủ bán hàng và Đơn đặt giữa các phường/xã</small>
+        </div>
+        <span class="badge rounded-pill" style="background:rgba(146,39,36,0.1);color:#922724;"><%= an.localities.length %> địa phương</span>
+      </div>
+      <div style="position:relative;height:290px;">
+        <canvas id="cityLocalityBarChart"></canvas>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-lg-4">
+    <div class="chart-card h-100 d-flex flex-column">
+      <div class="mb-3">
+        <h6 class="fw-bold mb-0"><i class="bi bi-pie-chart-fill me-2 text-warning"></i>Cơ Cấu OCOP Theo Hạng Sao</h6>
+        <small class="text-muted">Phân bố <%= an.ocopList.length %> sản phẩm OCOP trong hệ thống</small>
+      </div>
+      <div class="flex-grow-1 d-flex align-items-center justify-content-center" style="position:relative;min-height:240px;">
+        <canvas id="cityOcopStarChart"></canvas>
+      </div>
+      <div class="d-flex justify-content-around pt-2 mt-2 border-top small">
+        <span><strong style="color:#922724;"><%= an.ocopByStars[5] || 0 %></strong> · 5★</span>
+        <span><strong style="color:#f0a500;"><%= an.ocopByStars[4] || 0 %></strong> · 4★</span>
+        <span><strong style="color:#1e5a3e;"><%= an.ocopByStars[3] || 0 %></strong> · 3★</span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Analytics Charts Row 2 -->
+<div class="row g-4 mb-4">
+  <div class="col-lg-7">
+    <div class="chart-card h-100">
+      <div class="mb-3">
+        <h6 class="fw-bold mb-0"><i class="bi bi-graph-up-arrow me-2 text-success"></i>Tổng Hợp Nội Dung &amp; Tương Tác Toàn Hệ Thống</h6>
+        <small class="text-muted">Số liệu trực tiếp từ cơ sở dữ liệu TP.HCM &amp; các page con địa phương</small>
+      </div>
+      <div style="position:relative;height:250px;">
+        <canvas id="citySystemBarChart"></canvas>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-lg-5">
+    <div class="chart-card h-100 d-flex flex-column">
+      <div class="mb-3">
+        <h6 class="fw-bold mb-0"><i class="bi bi-people-fill me-2 text-primary"></i>Phân Bố Vai Trò Tài Khoản</h6>
+        <small class="text-muted">Cơ cấu quản trị viên, chủ bán hàng và du khách đăng ký</small>
+      </div>
+      <div class="flex-grow-1 d-flex align-items-center justify-content-center" style="position:relative;min-height:250px;">
+        <canvas id="cityRoleChart"></canvas>
+      </div>
+    </div>
+  </div>
+</div>
 
 <!-- Quick Shortcuts + Recent Lists -->
 <div class="row g-4">
@@ -288,3 +284,224 @@
     </div>
   </div>
 </div>
+
+<% if (an.recentOcopOrders && an.recentOcopOrders.length > 0) { %>
+  <div class="admin-table admin-table--compact mt-4">
+    <div class="p-3 d-flex justify-content-between align-items-center border-bottom">
+      <h6 class="fw-bold mb-0"><i class="bi bi-cart-check-fill me-2 text-danger"></i>Đơn Đặt Mua Sản Phẩm OCOP Mới Nhất (<%= an.totals.ocopOrders %>)</h6>
+      <span class="badge bg-danger bg-opacity-10 text-danger rounded-pill px-3">Giỏ hàng OCOP</span>
+    </div>
+    <table class="table table-borderless mb-0">
+      <thead>
+        <tr>
+          <th>Khách hàng</th>
+          <th>Sản phẩm</th>
+          <th>Tổng tiền</th>
+          <th>Thời gian</th>
+        </tr>
+      </thead>
+      <tbody>
+        <% an.recentOcopOrders.forEach(o => { %>
+          <tr>
+            <td>
+              <div class="fw-bold small"><%= o.customer_name %></div>
+              <div class="text-muted" style="font-size:0.74rem;"><%= o.customer_phone %> · <%= o.customer_address || 'Nhận tại cửa hàng' %></div>
+            </td>
+            <td class="small">
+              <%= (o.items || []).map(i => `${i.name} (x${i.qty})`).join(', ') %>
+            </td>
+            <td class="fw-bold text-danger"><%= fmtVnd(o.total_amount) %></td>
+            <td class="small text-muted"><%= (o.created_at || '').slice(0, 16) %></td>
+          </tr>
+        <% }) %>
+      </tbody>
+    </table>
+  </div>
+<% } %>
+
+<script>
+  (function () {
+    const cityAnalytics = <%- JSON.stringify(an) %>;
+    const cityStats = <%- JSON.stringify(stats) %>;
+    const adminName = <%- JSON.stringify(user?.full_name || 'Quản trị viên TP.HCM') %>;
+    const fmtVnd = (n) => new Intl.NumberFormat('vi-VN').format(Number(n) || 0) + 'đ';
+
+    if (typeof Chart !== 'undefined') {
+      Chart.defaults.font.family = "'Archivo', system-ui, sans-serif";
+      Chart.defaults.color = '#634948';
+
+      // 1. Grouped Bar Chart: Localities Overview
+      const locLabels = (cityAnalytics.localities || []).map((l) => l.name.replace(/^(Phường|Xã)\s+/i, ''));
+      const ctxLoc = document.getElementById('cityLocalityBarChart');
+      if (ctxLoc) {
+        new Chart(ctxLoc, {
+          type: 'bar',
+          data: {
+            labels: locLabels,
+            datasets: [
+              { label: 'Điểm tham quan', data: cityAnalytics.localities.map((l) => l.spots), backgroundColor: '#922724', borderRadius: 6 },
+              { label: 'Sản phẩm Shop', data: cityAnalytics.localities.map((l) => l.shops), backgroundColor: '#1e5a3e', borderRadius: 6 },
+              { label: 'Chủ bán hàng', data: cityAnalytics.localities.map((l) => l.merchants), backgroundColor: '#f0a500', borderRadius: 6 },
+              { label: 'Đơn đặt Shop', data: cityAnalytics.localities.map((l) => l.bookings), backgroundColor: '#3b82f6', borderRadius: 6 }
+            ]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: { legend: { position: 'bottom', labels: { usePointStyle: true, padding: 14 } } },
+            scales: {
+              y: { beginAtZero: true, ticks: { precision: 0 }, grid: { color: 'rgba(146,39,36,0.08)' } },
+              x: { grid: { display: false } }
+            }
+          }
+        });
+      }
+
+      // 2. Doughnut Chart: OCOP by Stars
+      const ctxOcop = document.getElementById('cityOcopStarChart');
+      if (ctxOcop) {
+        new Chart(ctxOcop, {
+          type: 'doughnut',
+          data: {
+            labels: ['OCOP 5 sao', 'OCOP 4 sao', 'OCOP 3 sao'],
+            datasets: [{
+              data: [cityAnalytics.ocopByStars[5] || 0, cityAnalytics.ocopByStars[4] || 0, cityAnalytics.ocopByStars[3] || 0],
+              backgroundColor: ['#922724', '#f0a500', '#1e5a3e'],
+              borderWidth: 2,
+              borderColor: '#ffffff'
+            }]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            cutout: '62%',
+            plugins: { legend: { position: 'bottom', labels: { usePointStyle: true, padding: 12 } } }
+          }
+        });
+      }
+
+      // 3. System Content & Engagement Bar Chart
+      const ctxSys = document.getElementById('citySystemBarChart');
+      if (ctxSys) {
+        new Chart(ctxSys, {
+          type: 'bar',
+          data: {
+            labels: ['OCOP', 'Điểm đến', 'Sản phẩm Shop', 'Tin tức', 'Đánh giá', 'Đơn hàng', 'Check-in QR', 'Đối tác'],
+            datasets: [{
+              label: 'Số lượng',
+              data: [
+                cityStats.ocopCount || 0,
+                cityAnalytics.totals.spots || 0,
+                cityAnalytics.totals.shops || 0,
+                cityStats.newsCount || 0,
+                cityAnalytics.totals.reviews || 0,
+                cityAnalytics.totals.bookings || 0,
+                cityAnalytics.totals.checkins || 0,
+                cityStats.partnerCount || 0
+              ],
+              backgroundColor: ['#922724', '#1e5a3e', '#d97706', '#2563eb', '#db2777', '#7c3aed', '#0d9488', '#475569'],
+              borderRadius: 8
+            }]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: { legend: { display: false } },
+            scales: {
+              y: { beginAtZero: true, ticks: { precision: 0 }, grid: { color: 'rgba(146,39,36,0.08)' } },
+              x: { grid: { display: false } }
+            }
+          }
+        });
+      }
+
+      // 4. User Roles Doughnut Chart
+      const ctxRoles = document.getElementById('cityRoleChart');
+      if (ctxRoles) {
+        new Chart(ctxRoles, {
+          type: 'doughnut',
+          data: {
+            labels: ['Admin Thành phố', 'Admin Địa phương', 'Chủ bán hàng', 'Du khách đăng ký'],
+            datasets: [{
+              data: [
+                cityAnalytics.roles.cityAdmin || 0,
+                cityAnalytics.roles.localityAdmin || 0,
+                cityAnalytics.roles.merchant || 0,
+                cityAnalytics.roles.visitor || 0
+              ],
+              backgroundColor: ['#922724', '#2563eb', '#f0a500', '#1e5a3e'],
+              borderWidth: 2,
+              borderColor: '#ffffff'
+            }]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            cutout: '58%',
+            plugins: { legend: { position: 'bottom', labels: { usePointStyle: true, padding: 12 } } }
+          }
+        });
+      }
+    }
+
+    window.exportCityDashboard = function (format) {
+      if (!window.LecoDashboardExport) return;
+      const payload = {
+        filename: 'bao-cao-dashboard-leco-link-tphcm',
+        title: 'BÁO CÁO TỔNG QUAN HỆ SINH THÁI LECO-LINK TP.HCM',
+        subtitle: 'Dashboard Quản trị Tổng Thành phố Hồ Chí Minh',
+        author: adminName,
+        chartIds: [
+          { id: 'cityLocalityBarChart', title: 'Quy mô Hệ sinh thái theo Địa phương' },
+          { id: 'cityOcopStarChart', title: 'Cơ cấu Sản phẩm OCOP theo Hạng sao' },
+          { id: 'citySystemBarChart', title: 'Tổng hợp Nội dung & Tương tác Toàn Hệ thống' },
+          { id: 'cityRoleChart', title: 'Phân bố Vai trò Tài khoản' }
+        ],
+        kpis: [
+          { label: 'Sản phẩm OCOP hiển thị', value: cityStats.ocopCount, note: `5★: ${cityAnalytics.ocopByStars[5] || 0}, 4★: ${cityAnalytics.ocopByStars[4] || 0}, 3★: ${cityAnalytics.ocopByStars[3] || 0}` },
+          { label: 'Địa phương kết nối', value: cityStats.locCount, note: `${cityAnalytics.totals.spots} điểm tham quan` },
+          { label: 'Sản phẩm Shop địa phương', value: cityAnalytics.totals.shops, note: `${cityAnalytics.totals.merchants} chủ bán hàng` },
+          { label: 'Tổng đơn hàng & Doanh thu', value: cityAnalytics.totals.bookings, note: fmtVnd(cityAnalytics.totals.revenue) },
+          { label: 'Bài viết Tin tức', value: cityStats.newsCount, note: 'Đang hiển thị' },
+          { label: 'Tổng Đánh giá Du khách', value: cityAnalytics.totals.reviews, note: 'Cổng TP + Địa phương' },
+          { label: 'Lượt Check-in QR', value: cityAnalytics.totals.checkins, note: 'Hộ chiếu du khách' },
+          { label: 'Tài khoản Quản trị & Đối tác', value: `${cityStats.userCount} / ${cityStats.partnerCount}`, note: 'Hệ thống' }
+        ],
+        tables: [
+          {
+            title: 'Thống kê chi tiết theo từng Địa phương',
+            columns: ['Địa phương', 'Khu vực', 'Điểm đến', 'Sản phẩm Shop', 'Chủ bán hàng', 'Chờ duyệt', 'Đơn đặt', 'Sự kiện', 'Đánh giá', 'Check-in'],
+            rows: (cityAnalytics.localities || []).map((l) => [
+              l.name, l.area, l.spots, l.shops, l.merchants, l.pendingMerchants, l.bookings, l.events, l.reviews, l.checkins
+            ])
+          },
+          {
+            title: 'Danh mục Sản phẩm OCOP TP.HCM',
+            columns: ['Tên sản phẩm', 'Xuất xứ', 'Hạng sao', 'Giá bán', 'Đơn vị', 'Trạng thái'],
+            rows: (cityAnalytics.ocopList || []).map((p) => [
+              p.name, p.origin, `${p.stars || 5} sao`, p.price ? fmtVnd(p.price) : 'Liên hệ', p.unit || 'Sản phẩm', p.is_active ? 'Đang hiển thị' : 'Đang ẩn'
+            ])
+          }
+        ]
+      };
+      if (cityAnalytics.recentOcopOrders && cityAnalytics.recentOcopOrders.length > 0) {
+        payload.tables.push({
+          title: 'Đơn đặt mua OCOP gần nhất',
+          columns: ['Khách hàng', 'SĐT', 'Địa chỉ', 'Sản phẩm', 'Tổng tiền', 'Thời gian'],
+          rows: cityAnalytics.recentOcopOrders.map((o) => [
+            o.customer_name,
+            o.customer_phone,
+            o.customer_address || '',
+            (o.items || []).map((i) => `${i.name} x${i.qty}`).join('; '),
+            fmtVnd(o.total_amount),
+            (o.created_at || '').slice(0, 16)
+          ])
+        });
+      }
+
+      if (format === 'excel') window.LecoDashboardExport.exportExcel(payload);
+      else if (format === 'word') window.LecoDashboardExport.exportWord(payload);
+      else window.LecoDashboardExport.exportPdf(payload);
+    };
+  })();
+</script>

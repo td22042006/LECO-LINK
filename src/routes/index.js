@@ -6,6 +6,7 @@ const MicrositeController = require('../controllers/MicrositeController');
 const LocalityAdminController = require('../controllers/LocalityAdminController');
 const AuthController = require('../controllers/AuthController');
 const AdminController = require('../controllers/AdminController');
+const AiController = require('../controllers/AiController');
 const { ensureAdmin, ensureSuperAdmin, ensureLocalityAdmin, ensureMerchant, ensureCityVisitor } = require('../middleware/auth');
 const upload = require('../middleware/upload');
 
@@ -18,6 +19,7 @@ router.get('/', HomeController.index);
 router.get('/gioi-thieu', HomeController.aboutPage);
 router.get('/ocop', HomeController.ocopList);
 router.get('/ocop/:id', HomeController.ocopDetail);
+router.post('/api/ocop/checkout', ensureCityVisitor, HomeController.ocopCheckout);
 router.get('/dia-phuong', HomeController.localitiesList);
 router.get('/hanh-trinh', ItineraryController.page);
 router.post('/api/itinerary/generate', ItineraryController.generate);
@@ -33,6 +35,16 @@ router.post('/api/reviews/submit', HomeController.submitReview);
 router.get('/api/public-data', HomeController.publicData);
 router.get('/api/support/chat', HomeController.citySupportGet);
 router.post('/api/support/chat', HomeController.citySupportSend);
+
+// ─── VNPT AI Plug-and-Play Gateway Routes (SmartBot, SmartVoice, SmartReader, eKYC, Risk, vnSocial) ─
+router.get('/api/ai/status', AiController.status);
+router.post('/api/ai/smartbot', AiController.smartBot);
+router.post('/api/ai/smartvoice/tts', AiController.smartVoiceTts);
+router.post('/api/ai/smartvoice/stt', AiController.smartVoiceStt);
+router.post('/api/ai/smartreader/ocr', AiController.smartReaderOcr);
+router.post('/api/ai/ekyc/verify', AiController.ekycVerify);
+router.post('/api/ai/cross-check', AiController.crossCheck);
+router.get('/api/ai/vnsocial', AiController.vnSocial);
 
 // City-Gate Auth (Login & Register for Tourists + Merchants, Google & Facebook OAuth)
 router.get('/dang-nhap', HomeController.visitorLoginPage);

@@ -392,7 +392,7 @@
         </a>
         <h1 id="authHeadingTitle"><%= activeTab === 'register' ? 'Tạo Tài Khoản Mới' : 'Đăng Nhập Tài Khoản' %></h1>
         <p id="authHeadingSub">
-          <%= activeTab === 'register' ? 'Đăng ký nhanh bằng Email hoặc SĐT - không cần OTP' : 'Kết nối hành trình du lịch, hộ chiếu QR và gian hàng OCOP TP.HCM' %>
+          <%= activeTab === 'register' ? 'Nhập đầy đủ Email và Số điện thoại - không cần OTP' : 'Kết nối hành trình du lịch, hộ chiếu QR và gian hàng OCOP TP.HCM' %>
         </p>
       </div>
 
@@ -525,15 +525,25 @@
             <label for="regName">Họ và tên *</label>
             <div class="bl-input-wrap">
               <i class="fa-regular fa-user bl-input-icon" aria-hidden="true"></i>
-              <input type="text" id="regName" name="full_name" class="bl-input" placeholder="VD: Nguyễn Minh Anh" required />
+              <input type="text" id="regName" name="full_name" class="bl-input" data-voice-label="Họ và tên của bạn" placeholder="VD: Nguyễn Minh Anh" required />
             </div>
           </div>
 
-          <div class="bl-field">
-            <label for="regIdentifier">Email hoặc Số điện thoại *</label>
-            <div class="bl-input-wrap">
-              <i class="fa-regular fa-envelope bl-input-icon" aria-hidden="true"></i>
-              <input type="text" id="regIdentifier" name="identifier" class="bl-input" placeholder="VD: an@gmail.com hoặc 0909123456" required />
+          <div class="bl-two-col">
+            <div class="bl-field">
+              <label for="regEmail">Email *</label>
+              <div class="bl-input-wrap">
+                <i class="fa-regular fa-envelope bl-input-icon" aria-hidden="true"></i>
+                <input type="email" id="regEmail" name="email" class="bl-input" data-voice-label="Địa chỉ Email" data-voice-type="email" placeholder="VD: an@gmail.com" required autocomplete="email" />
+              </div>
+            </div>
+
+            <div class="bl-field">
+              <label for="regPhone">Số điện thoại *</label>
+              <div class="bl-input-wrap">
+                <i class="fa-solid fa-phone bl-input-icon" aria-hidden="true"></i>
+                <input type="tel" id="regPhone" name="phone" class="bl-input" data-voice-label="Số điện thoại liên hệ" data-voice-type="phone" placeholder="VD: 0909123456" required autocomplete="tel" />
+              </div>
             </div>
           </div>
 
@@ -592,7 +602,7 @@
     const subEl = document.getElementById('authHeadingSub');
     if (titleEl) titleEl.textContent = target === 'register' ? 'Tạo Tài Khoản Mới' : 'Đăng Nhập Tài Khoản';
     if (subEl) subEl.textContent = target === 'register'
-      ? 'Đăng ký nhanh bằng Email hoặc SĐT - không cần OTP'
+      ? 'Nhập đầy đủ Email và Số điện thoại - không cần OTP'
       : 'Kết nối hành trình du lịch, hộ chiếu QR và gian hàng OCOP TP.HCM';
   }
 

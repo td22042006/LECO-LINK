@@ -249,6 +249,9 @@ async function initAndRestore() {
     if (res.ok) {
       const snapshot = await res.json();
       const restored = restoreSnapshot(snapshot);
+      if (typeof dbModule.ensureOcopPricesInDb === 'function') {
+        dbModule.ensureOcopPricesInDb();
+      }
       const normalizedRows = typeof dbModule.normalizeAdministrativeUnitsInDb === 'function'
         ? dbModule.normalizeAdministrativeUnitsInDb()
         : 0;

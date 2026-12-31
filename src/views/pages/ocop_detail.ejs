@@ -7,6 +7,7 @@
     try { highlights = JSON.parse(product.highlights_json) || []; } catch { highlights = []; }
   }
   const relList = Array.isArray(related) ? related : [];
+  const fmtVnd = (n) => (n && Number(n) > 0) ? (new Intl.NumberFormat('vi-VN').format(Number(n)) + 'đ') : 'Liên hệ';
 %>
 <style>
   .pg-ocop-detail-wrap {
@@ -195,6 +196,11 @@
           <span>Chứng nhận OCOP <%= product.stars || 5 %>/5 sao</span>
         </div>
 
+        <div style="display:flex;align-items:baseline;gap:10px;background:#fcf7f7;border:1px solid #eed9d9;border-radius:14px;padding:14px 18px;margin-bottom:18px;">
+          <span style="font-size:1.7rem;font-weight:800;color:var(--color-primary);"><%= fmtVnd(product.price) %></span>
+          <span style="font-size:0.88rem;color:var(--color-text-secondary);font-weight:600;">/ <%= product.unit || 'Sản phẩm' %></span>
+        </div>
+
         <p class="pg-ocop-detail-desc"><%= product.description %></p>
 
         <% if (highlights.length > 0) { %>
@@ -206,9 +212,42 @@
           </div>
         <% } %>
 
+        <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:16px;">
+          <div style="display:inline-flex;align-items:center;border:1px solid var(--color-border);border-radius:999px;overflow:hidden;background:var(--color-surface-alt);">
+            <button type="button" onclick="const i=document.getElementById('detailOcopQty');i.value=Math.max(1,(parseInt(i.value,10)||1)-1);" style="width:38px;height:40px;border:none;background:transparent;font-weight:800;cursor:pointer;">−</button>
+            <input type="number" id="detailOcopQty" value="1" min="1" max="99" aria-label="Số lượng" style="width:46px;text-align:center;border:none;background:transparent;font-weight:700;font-size:0.95rem;" />
+            <button type="button" onclick="const i=document.getElementById('detailOcopQty');i.value=Math.min(99,(parseInt(i.value,10)||1)+1);" style="width:38px;height:40px;border:none;background:transparent;font-weight:800;cursor:pointer;">+</button>
+          </div>
+          <button type="button"
+                  class="btn btn-primary"
+                  data-add-cart="1"
+                  data-qty-input="detailOcopQty"
+                  data-id="<%= product.id %>"
+                  data-name="<%= product.name %>"
+                  data-origin="<%= product.origin %>"
+                  data-price="<%= product.price || 0 %>"
+                  data-unit="<%= product.unit || 'Sản phẩm' %>"
+                  data-image="<%= product.image %>">
+            <i class="fa-solid fa-cart-plus"></i> Thêm vào giỏ hàng
+          </button>
+          <button type="button"
+                  class="btn btn-outline"
+                  data-add-cart="1"
+                  data-buy-now="1"
+                  data-qty-input="detailOcopQty"
+                  data-id="<%= product.id %>"
+                  data-name="<%= product.name %>"
+                  data-origin="<%= product.origin %>"
+                  data-price="<%= product.price || 0 %>"
+                  data-unit="<%= product.unit || 'Sản phẩm' %>"
+                  data-image="<%= product.image %>">
+            <i class="fa-solid fa-bolt"></i> Mua ngay
+          </button>
+        </div>
+
         <div style="display:flex;gap:12px;flex-wrap:wrap;">
-          <a href="/ocop" class="btn btn-outline"><i class="fa-solid fa-arrow-left"></i> Tất cả sản phẩm OCOP</a>
-          <a href="/ban-do" class="btn btn-primary"><i class="fa-solid fa-map-location-dot"></i> Xem bản đồ vùng sản xuất</a>
+          <a href="/ocop" class="btn btn-soft"><i class="fa-solid fa-arrow-left"></i> Tất cả sản phẩm OCOP</a>
+          <a href="/ban-do" class="btn btn-outline"><i class="fa-solid fa-map-location-dot"></i> Xem bản đồ vùng sản xuất</a>
         </div>
       </div>
     </div>
@@ -233,7 +272,10 @@
               </div>
               <div class="pg-ocop-rel-body">
                 <h3><%= item.name %></h3>
-                <span><i class="fa-solid fa-location-dot" style="color:var(--color-primary);"></i> <%= item.origin %></span>
+                <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:6px;">
+                  <span><i class="fa-solid fa-location-dot" style="color:var(--color-primary);"></i> <%= item.origin %></span>
+                  <strong style="color:var(--color-primary);font-size:0.9rem;"><%= fmtVnd(item.price) %></strong>
+                </div>
               </div>
             </a>
           <% }) %>

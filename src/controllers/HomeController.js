@@ -358,6 +358,62 @@ Sitemap: ${origin}/sitemap.xml
     });
   },
 
+  ocopCheckout: (req, res) => {
+    try {
+      const { customer_name, customer_phone, customer_address, note, items } = req.body || {};
+      if (!customer_name || !String(customer_name).trim() || !customer_phone || !String(customer_phone).trim()) {
+        return res.status(400).json({ success: false, message: 'Vui lòng nhập đầy đủ Họ tên và Số điện thoại nhận hàng.' });
+      }
+      if (!Array.isArray(items) || items.length === 0) {
+        return res.status(400).json({ success: false, message: 'Giỏ hàng đang trống. Vui lòng chọn sản phẩm OCOP trước khi đặt.' });
+      }
+      const catalog = db.all('SELECT id, name, origin, price, unit FROM ocop_products WHERE is_active = 1');
+      const byId = new Map(catalog.map((p) => [p.id, p]));
+      const verifiedItems = [];
+      for (const raw of items) {
+        const qty = Math.min(99, Math.max(1, parseInt(raw.qty, 10) || 1));
+        const dbItem = byId.get(raw.id);
+        if (dbItem) {
+          verifiedItems.push({
+            id: dbItem.id,
+            name: dbItem.name,
+            origin: dbItem.origin,
+            price: parseInt(dbItem.price, 10) || 0,
+            unit: dbItem.unit || 'Sản phẩm',
+            qty
+          });
+        } else if (raw.name) {
+          verifiedItems.push({
+            id: String(raw.id || ''),
+            name: String(raw.name).slice(0, 120),
+            origin: String(raw.origin || ''),
+            price: Math.max(0, parseInt(raw.price, 10) || 0),
+            unit: String(raw.unit || 'Sản phẩm'),
+            qty
+          });
+        }
+      }
+      if (verifiedItems.length === 0) {
+        return res.status(400).json({ success: false, message: 'Không tìm thấy sản phẩm hợp lệ trong giỏ hàng.' });
+      }
+      const order = db.createOcopOrder({
+        customerName: customer_name,
+        customerPhone: customer_phone,
+        customerAddress: customer_address,
+        note,
+        items: verifiedItems
+      });
+      return res.json({
+        success: true,
+        orderId: order.id,
+        totalAmount: order.total_amount,
+        message: `Đặt hàng thành công! Mã đơn #${order.id.slice(0, 8).toUpperCase()} — LECO-LINK sẽ liên hệ xác nhận sớm nhất.`
+      });
+    } catch (err) {
+      return res.status(500).json({ success: false, message: 'Lỗi tạo đơn hàng OCOP: ' + err.message });
+    }
+  },
+
   // ── City-Gate Visitor Login & Registration (Tourist + Merchant, Email or Phone) ──
   visitorLoginPage: (req, res) => {
     const nextUrl = req.query.next || '';
@@ -387,27 +443,39 @@ Sitemap: ${origin}/sitemap.xml
     const safeNext = nextUrl && nextUrl.startsWith('/') && !nextUrl.startsWith('//') ? nextUrl : '/dia-phuong';
     const accountType = req.body.account_type === 'merchant' ? 'merchant' : 'tourist';
     const fullName = (req.body.full_name || '').trim();
-    const identifier = (req.body.identifier || req.body.email || '').trim();
+    const rawEmail = (req.body.email || '').trim().toLowerCase();
+    const rawPhone = (req.body.phone || '').trim();
+    const legacyIdentifier = (req.body.identifier || '').trim();
     const password = (req.body.password || '').trim();
     const confirmPassword = (req.body.confirm_password || '').trim();
     const localityId = (req.body.locality_id || '').trim();
 
-    if (!fullName || !identifier || !password) {
-      return res.redirect(`/dang-nhap?tab=register&error=${encodeURIComponent('Vui lòng nhập đầy đủ Họ tên, Email/Số điện thoại và Mật khẩu.')}&next=${encodeURIComponent(nextUrl)}`);
+    // Support both separate Email + Phone (primary) and legacy single identifier fallback
+    let cleanEmail = rawEmail;
+    let cleanPhone = microsite.normalizePhone(rawPhone);
+    if (!cleanEmail && !cleanPhone && legacyIdentifier) {
+      if (microsite.isPhoneIdentifier(legacyIdentifier)) {
+        cleanPhone = microsite.normalizePhone(legacyIdentifier);
+        cleanEmail = `${cleanPhone}@phone.lecolink.vn`;
+      } else {
+        cleanEmail = legacyIdentifier.toLowerCase();
+      }
+    }
+
+    if (!fullName || !cleanEmail || !cleanPhone || !password) {
+      return res.redirect(`/dang-nhap?tab=register&error=${encodeURIComponent('Vui lòng nhập đầy đủ Họ tên, Email, Số điện thoại và Mật khẩu.')}&next=${encodeURIComponent(nextUrl)}`);
+    }
+    if (!cleanEmail.includes('@') || !cleanEmail.includes('.')) {
+      return res.redirect(`/dang-nhap?tab=register&error=${encodeURIComponent('Vui lòng nhập đúng định dạng Email (VD: an@gmail.com).')}&next=${encodeURIComponent(nextUrl)}`);
+    }
+    if (!microsite.isPhoneIdentifier(cleanPhone)) {
+      return res.redirect(`/dang-nhap?tab=register&error=${encodeURIComponent('Vui lòng nhập đúng định dạng Số điện thoại Việt Nam (VD: 0909123456).')}&next=${encodeURIComponent(nextUrl)}`);
     }
     if (password.length < 4) {
       return res.redirect(`/dang-nhap?tab=register&error=${encodeURIComponent('Mật khẩu cần tối thiểu 4 ký tự.')}&next=${encodeURIComponent(nextUrl)}`);
     }
     if (confirmPassword && confirmPassword !== password) {
       return res.redirect(`/dang-nhap?tab=register&error=${encodeURIComponent('Mật khẩu xác nhận không khớp.')}&next=${encodeURIComponent(nextUrl)}`);
-    }
-
-    const isPhone = microsite.isPhoneIdentifier(identifier);
-    const cleanPhone = isPhone ? microsite.normalizePhone(identifier) : '';
-    const cleanEmail = isPhone ? `${cleanPhone}@phone.lecolink.vn` : identifier.toLowerCase();
-
-    if (!isPhone && !cleanEmail.includes('@')) {
-      return res.redirect(`/dang-nhap?tab=register&error=${encodeURIComponent('Vui lòng nhập đúng định dạng Email hoặc Số điện thoại (VD: 0901234567).')}&next=${encodeURIComponent(nextUrl)}`);
     }
 
     if (accountType === 'merchant') {
@@ -426,9 +494,9 @@ Sitemap: ${origin}/sitemap.xml
       const newId = uuidv4();
       const hashed = bcrypt.hashSync(password, 10);
       db.run(
-        `INSERT INTO users (id, full_name, email, phone, password, role, is_active, locality_id, merchant_status)
-         VALUES (?, ?, ?, ?, ?, 'merchant', 1, ?, 'unregistered')`,
-        [newId, fullName, cleanEmail, cleanPhone, hashed, locRow.id]
+        `INSERT INTO users (id, full_name, email, phone, shop_phone, password, role, is_active, locality_id, merchant_status)
+         VALUES (?, ?, ?, ?, ?, ?, 'merchant', 1, ?, 'unregistered')`,
+        [newId, fullName, cleanEmail, cleanPhone, cleanPhone, hashed, locRow.id]
       );
 
       req.session.user = {
@@ -448,10 +516,11 @@ Sitemap: ${origin}/sitemap.xml
       });
     }
 
-    // Tourist account registration (stored directly in locality_visitors, no email/SMS OTP)
+    // Tourist account registration (stores both email + phone directly, no OTP required)
     const { user, error } = microsite.registerVisitorAccount({
       full_name: fullName,
-      identifier,
+      email: cleanEmail,
+      phone: cleanPhone,
       password
     });
     if (error || !user) {

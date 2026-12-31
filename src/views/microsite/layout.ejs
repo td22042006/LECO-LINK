@@ -58,8 +58,22 @@
   <link rel="icon" type="image/svg+xml" href="/images/leco-link-icon.svg">
   <link rel="apple-touch-icon" sizes="192x192" href="/images/leco-link-favicon-192.png">
   <link rel="manifest" href="/site.webmanifest">
+  <%
+    const _msAuth = (typeof currentVisitor !== 'undefined' && currentVisitor)
+      ? currentVisitor
+      : ((typeof currentUser !== 'undefined' && currentUser)
+        ? currentUser
+        : ((typeof user !== 'undefined' && user) ? user : null));
+  %>
   <script>
     window.MICROSITE_BASE = '<%= base %>';
+    window.LECO_AUTH = <%- JSON.stringify(_msAuth ? {
+      loggedIn: true,
+      id: _msAuth.id || '',
+      name: _msAuth.full_name || '',
+      email: _msAuth.email || '',
+      phone: _msAuth.phone || ''
+    } : { loggedIn: false }) %>;
   </script>
 </head>
 <body>
@@ -113,6 +127,7 @@
   <script src="https://cdn.jsdelivr.net/npm/axios/dist/axios.min.js" defer></script>
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" defer></script>
   <script src="/js/i18n-site.js?v=3" defer></script>
+  <script src="/js/ocop-cart.js?v=3" defer></script>
   <script src="/js/pwa.js?v=1" defer></script>
 
   <script>

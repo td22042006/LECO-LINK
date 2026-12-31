@@ -8,7 +8,10 @@
     <div class="mb-4 text-center px-3">
       <h1 class="display-6 fw-bold text-dark mb-2 font-display">Sản Phẩm & Workshop <%= shortTitle %></h1>
       <p class="text-muted small mb-0">Đặc sản địa phương & trải nghiệm văn hóa đặc sắc tại <%= locality.name %></p>
-      <div class="mt-3">
+      <div class="mt-3 d-flex justify-content-center gap-2 flex-wrap">
+        <button type="button" class="btn btn-sm btn-dark rounded-pill px-3 fw-bold" onclick="window.LecoOcopCart && window.LecoOcopCart.open()">
+          <i class="bi bi-cart3 me-1"></i> Giỏ hàng (<span data-cart-badge data-always-show="1">0</span>)
+        </button>
         <a href="<%= base %>/my-shops" class="btn btn-sm btn-outline-danger rounded-pill px-3 fw-bold">
           <i class="bi bi-bag-check-fill me-1"></i> Đơn đặt của tôi
         </a>
@@ -63,9 +66,19 @@
                     <%= (!ws.price || ws.price <= 0) ? 'Liên hệ' : new Intl.NumberFormat('vi-VN').format(ws.price) + 'đ' %>
                   </div>
                 </div>
-                <a href="<%= base %>/shop/<%= ws.id %>" class="shop-cart-btn d-flex align-items-center justify-content-center text-decoration-none" title="Xem chi tiết & Đặt">
+                <button type="button"
+                        class="shop-cart-btn border-0 d-flex align-items-center justify-content-center"
+                        title="Thêm vào giỏ hàng"
+                        aria-label="Thêm <%= ws.title %> vào giỏ hàng"
+                        data-add-cart="1"
+                        data-id="ms-<%= ws.id %>"
+                        data-name="<%= ws.title %>"
+                        data-origin="<%= ws.destination_name || locality.name %>"
+                        data-price="<%= ws.price || 0 %>"
+                        data-unit="<%= ws.duration || 'Sản phẩm' %>"
+                        data-image="<%= ws.image || fallbackImg %>">
                   <i class="bi bi-cart3 fs-5"></i>
-                </a>
+                </button>
               </div>
             </div>
           </div>

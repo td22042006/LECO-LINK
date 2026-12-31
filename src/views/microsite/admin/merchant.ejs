@@ -8,10 +8,14 @@
   <link rel="icon" type="image/png" sizes="192x192" href="/images/leco-link-favicon-192.png" />
   <link rel="icon" type="image/svg+xml" href="/images/leco-link-icon.svg" />
   <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" />
-  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@300;400;500;600;700;800&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+  <script src="/js/dashboard-export.js?v=1"></script>
   <style>
-    * { font-family: 'TCCC-UnityText', 'Noto Sans', system-ui, sans-serif !important; }
+    * { font-family: 'Archivo', system-ui, sans-serif !important; }
     body { background: #f7f8f6; color: #1e293b; }
     .btn-ms-primary { background: linear-gradient(135deg, #922724, #b8322e); color: #fff; border: none; font-weight: 700; }
     .btn-ms-primary:hover { background: linear-gradient(135deg, #7f1d1d, #922724); color: #fff; }
@@ -24,6 +28,66 @@
     .size-hint { display: inline-flex; align-items: center; gap: 5px; font-size: 0.72rem; color: #1e5a3e; background: #ecfdf5; border: 1px solid #bbf7d0; padding: 3px 10px; border-radius: 999px; font-weight: 600; }
     .modal-dialog-scrollable .modal-content > form { display: flex; flex-direction: column; overflow: hidden; min-height: 0; max-height: 100%; }
     .modal-dialog-scrollable .modal-content > form .modal-body { overflow-y: auto; }
+    /* Section 2 Darkened Disabled State (không cho điền tay, chỉ tải ảnh Giấy CN OCOP để VNPT AI tự đọc & điền) */
+    .section2-wrap { position: relative; border-radius: 16px; transition: all 0.25s ease; }
+    .section2-wrap.section2-locked {
+      background: #e5e7eb !important;
+      border-color: #9ca3af !important;
+    }
+    .section2-wrap.section2-locked .section2-fields label {
+      color: #4b5563 !important;
+    }
+    .section2-wrap.section2-locked .section2-fields .form-control,
+    .section2-wrap.section2-locked .section2-fields .form-select {
+      background-color: #334155 !important;
+      border-color: #1e293b !important;
+      color: #cbd5e1 !important;
+      cursor: not-allowed !important;
+      pointer-events: none !important;
+      user-select: none !important;
+      opacity: 0.88;
+    }
+    .section2-wrap.section2-locked .section2-fields .form-control::placeholder {
+      color: #94a3b8 !important;
+    }
+    .section2-guide-bar {
+      display: none;
+      background: #0f172a;
+      color: #f8fafc;
+      border-radius: 12px;
+      padding: 11px 14px;
+      font-size: 0.81rem;
+      margin-bottom: 14px;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .section2-wrap.section2-locked .section2-guide-bar { display: flex; }
+    .section2-scan-bar {
+      display: none;
+      background: #1e3a8a;
+      color: #ffffff;
+      border-radius: 12px;
+      padding: 10px 14px;
+      font-size: 0.81rem;
+      margin-bottom: 14px;
+      align-items: center;
+      gap: 10px;
+    }
+    .section2-wrap.section2-scanning .section2-scan-bar { display: flex; }
+    .section2-wrap.section2-scanning .section2-guide-bar { display: none; }
+    .ocop-cert-highlight {
+      box-shadow: 0 0 0 4px rgba(245, 158, 11, 0.38), 0 14px 32px rgba(146, 39, 36, 0.16) !important;
+      border-color: #d97706 !important;
+      transition: all 0.3s ease;
+    }
+    .ocr-autofilled-field {
+      border-color: #16a34a !important;
+      background-color: #f0fdf4 !important;
+      box-shadow: 0 0 0 3px rgba(22, 163, 74, 0.15) !important;
+      transition: all 0.3s ease;
+    }
   </style>
 </head>
 <body>
@@ -45,7 +109,7 @@
           <small class="text-muted"><%= merchant.full_name %> (<%= merchant.phone || merchant.email %>)</small>
         </div>
       </div>
-      <div class="d-flex gap-2">
+      <div class="d-flex gap-2 flex-wrap align-items-center">
         <a href="<%= base %>/shop" class="btn btn-sm btn-outline-success rounded-pill px-3 fw-bold"><i class="bi bi-shop me-1"></i>Xem Shop</a>
         <a href="/" class="btn btn-sm btn-light border rounded-pill px-3 fw-bold">Trang chủ</a>
         <a href="/dang-xuat" class="btn btn-sm btn-outline-danger rounded-pill px-3 fw-bold">Đăng xuất</a>
@@ -113,37 +177,81 @@
             </div>
           </div>
 
-          <!-- Section 2: Thông tin gian hàng -->
-          <h6 class="fw-bold text-uppercase small mb-3 pt-3 border-top" style="color:#922724;letter-spacing:0.05em;">
-            <i class="bi bi-shop me-1"></i> 2. Thông tin Gian hàng / HTX / Doanh nghiệp
-          </h6>
-          <div class="row g-3 mb-4">
-            <div class="col-md-6">
-              <label class="form-label small fw-bold">Tên gian hàng / Thương hiệu / HTX *</label>
-              <input type="text" name="shop_name" class="form-control rounded-3" value="<%= merchant.shop_name || '' %>" placeholder="VD: HTX Mật Ong Rừng Cần Giờ" required />
+          <!-- Section 2: Thông tin gian hàng (Ẩn đen hướng dẫn tải ảnh Giấy CN OCOP để VNPT SmartReader tự điền) -->
+          <% const lockSection2 = !(merchant.ocop_certificate_image || merchant.shop_name); %>
+          <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 pt-3 mb-2 border-top">
+            <h6 class="fw-bold text-uppercase small mb-0" style="color:#922724;letter-spacing:0.05em;">
+              <i class="bi bi-shop me-1"></i> 2. Thông tin Gian hàng / HTX / Doanh nghiệp
+            </h6>
+            <span id="section2StatusPill" class="badge rounded-pill px-3 py-1.5 <%= lockSection2 ? 'bg-dark text-warning' : 'bg-success bg-opacity-10 text-success border border-success border-opacity-25' %>" style="font-size:0.72rem;">
+              <i class="bi <%= lockSection2 ? 'bi-lock-fill' : 'bi-cpu-fill' %> me-1"></i>
+              <%= lockSection2 ? 'Đang khóa — Tải ảnh Giấy CN OCOP bên dưới để AI tự điền' : 'Đã mở khóa — Có thể chỉnh sửa hoặc quét lại bằng VNPT SmartReader' %>
+            </span>
+          </div>
+
+          <div id="section2AiBanner" class="d-none mb-3"></div>
+
+          <div id="section2Wrapper" class="section2-wrap <%= lockSection2 ? 'section2-locked' : '' %> mb-4 p-3 border bg-white">
+            <!-- Thanh hướng dẫn gọn ngay trên các ô bị ẩn đen -->
+            <div class="section2-guide-bar" id="section2GuideBar">
+              <div class="d-flex align-items-center gap-2">
+                <i class="bi bi-lock-fill text-warning fs-5"></i>
+                <div>
+                  <strong>Mục 2 đang bị khóa — Không cần tự nhập tay!</strong>
+                  <div style="color:#cbd5e1;font-size:0.76rem;">Kéo xuống <strong>Mục 3</strong> tải <strong>Ảnh Giấy chứng nhận sản phẩm OCOP</strong>, AI <strong>VNPT SmartReader</strong> sẽ tự đọc và điền vào các ô bên dưới.</div>
+                </div>
+              </div>
+              <button type="button" class="btn btn-sm btn-warning text-dark fw-bold rounded-pill px-3 text-nowrap" onclick="scrollToOcopCertUpload(false)">
+                <i class="bi bi-arrow-down-circle-fill me-1"></i>Xuống tải Giấy CN OCOP
+              </button>
             </div>
-            <div class="col-md-6">
-              <label class="form-label small fw-bold">Nhóm sản phẩm / Dịch vụ *</label>
-              <select name="shop_category" class="form-select rounded-3">
-                <% const cats = ['Đặc sản OCOP & Quà tặng', 'Nông sản sạch / Thực phẩm', 'Thủ công mỹ nghệ & Làng nghề', 'Workshop & Trải nghiệm du lịch', 'Ẩm thực & Cà phê địa phương']; %>
-                <% cats.forEach(c => { %>
-                  <option value="<%= c %>" <%= merchant.shop_category === c ? 'selected' : '' %>><%= c %></option>
-                <% }) %>
-              </select>
+
+            <div class="section2-scan-bar" id="section2ScanBar">
+              <div class="spinner-border spinner-border-sm text-warning" role="status"></div>
+              <span><strong>VNPT SmartReader API</strong> đang đọc ảnh Giấy chứng nhận OCOP và điền tự động vào Mục 2...</span>
             </div>
-            <div class="col-12">
-              <label class="form-label small fw-bold">Địa chỉ cơ sở kinh doanh *</label>
-              <input type="text" name="shop_address" class="form-control rounded-3" value="<%= merchant.shop_address || '' %>" placeholder="Số nhà, đường, phường/xã tại <%= locality.name %>..." required />
-            </div>
-            <div class="col-12">
-              <label class="form-label small fw-bold">Mô tả mặt hàng dự kiến đăng bán &amp; chứng nhận (OCOP, VietGAP...)</label>
-              <textarea name="shop_desc" rows="3" class="form-control rounded-3" required placeholder="Giới thiệu chi tiết sản phẩm, nguồn gốc nguyên liệu, quy trình sản xuất..."><%= merchant.shop_desc || '' %></textarea>
+
+            <!-- Actual Section 2 Fields (locked/darkened until OCOP Certificate is uploaded & read by VNPT SmartReader) -->
+            <div class="row g-3 section2-fields">
+              <div class="col-md-6">
+                <label class="form-label small fw-bold">Đơn vị / Tên gian hàng / HTX *</label>
+                <input type="text" name="shop_name" class="form-control rounded-3" value="<%= merchant.shop_name || '' %>" placeholder="Tự động điền từ Giấy chứng nhận OCOP..." <%= lockSection2 ? 'readonly tabindex="-1"' : '' %> required />
+              </div>
+              <div class="col-md-6">
+                <label class="form-label small fw-bold">Sản phẩm OCOP được chứng nhận</label>
+                <input type="text" id="ocop_product_name" name="ocop_product_name" class="form-control rounded-3" value="" placeholder="VD: Gạo nếp Khẩu Hốc, Mật ong rừng..." <%= lockSection2 ? 'readonly tabindex="-1"' : '' %> />
+              </div>
+              <div class="col-md-4">
+                <label class="form-label small fw-bold">Hạng đạt chuẩn OCOP</label>
+                <input type="text" id="ocop_stars_text" name="ocop_stars_text" class="form-control rounded-3" value="" placeholder="VD: OCOP 3 sao / 4 sao" <%= lockSection2 ? 'readonly tabindex="-1"' : '' %> />
+              </div>
+              <div class="col-md-4">
+                <label class="form-label small fw-bold">Số QĐ / Ngày cấp (Hiệu lực 36 tháng)</label>
+                <input type="text" id="ocop_validity_text" name="ocop_validity_text" class="form-control rounded-3" value="" placeholder="VD: 10/08/2021 (đến 10/08/2024)" <%= lockSection2 ? 'readonly tabindex="-1"' : '' %> />
+              </div>
+              <div class="col-md-4">
+                <label class="form-label small fw-bold">Nhóm sản phẩm / Dịch vụ *</label>
+                <select name="shop_category" class="form-select rounded-3" <%= lockSection2 ? 'tabindex="-1"' : '' %>>
+                  <% const cats = ['Đặc sản OCOP & Quà tặng', 'Nông sản sạch / Thực phẩm', 'Thủ công mỹ nghệ & Làng nghề', 'Workshop & Trải nghiệm du lịch', 'Ẩm thực & Cà phê địa phương']; %>
+                  <% cats.forEach(c => { %>
+                    <option value="<%= c %>" <%= merchant.shop_category === c ? 'selected' : '' %>><%= c %></option>
+                  <% }) %>
+                </select>
+              </div>
+              <div class="col-12">
+                <label class="form-label small fw-bold">Địa chỉ cơ sở kinh doanh *</label>
+                <input type="text" name="shop_address" class="form-control rounded-3" value="<%= merchant.shop_address || '' %>" placeholder="Tự động điền từ Giấy chứng nhận OCOP..." <%= lockSection2 ? 'readonly tabindex="-1"' : '' %> required />
+              </div>
+              <div class="col-12">
+                <label class="form-label small fw-bold">Mô tả mặt hàng dự kiến đăng bán &amp; chứng nhận (OCOP, VietGAP...)</label>
+                <textarea name="shop_desc" rows="3" class="form-control rounded-3" <%= lockSection2 ? 'readonly tabindex="-1"' : '' %> required placeholder="Tự động trích xuất sản phẩm, hạng sao OCOP, số quyết định &amp; thời hạn 36 tháng từ ảnh giấy chứng nhận..."><%= merchant.shop_desc || '' %></textarea>
+              </div>
             </div>
           </div>
 
           <!-- Section 3: Giấy tờ pháp lý & Ảnh cơ sở -->
           <h6 class="fw-bold text-uppercase small mb-3 pt-3 border-top" style="color:#922724;letter-spacing:0.05em;">
-            <i class="bi bi-file-earmark-image me-1"></i> 3. Ảnh Giấy phép kinh doanh &amp; Hình ảnh cơ sở
+            <i class="bi bi-file-earmark-image me-1"></i> 3. Ảnh Giấy phép kinh doanh, Giấy chứng nhận OCOP &amp; Hình ảnh cơ sở
           </h6>
 
           <div class="upload-drop mb-3">
@@ -157,13 +265,43 @@
                    style="width:128px;height:90px;object-fit:cover;cursor:pointer;"
                    onclick="previewFullImg(this.src)" />
               <div class="flex-grow-1 d-flex gap-2 flex-wrap">
-                <input type="text" id="business_license_image" name="business_license_image" class="form-control rounded-3" value="<%= merchant.business_license_image || '' %>" placeholder="Tải ảnh lên từ máy hoặc dán URL..." required />
+                <input type="text" id="business_license_image" name="business_license_image" data-voice-skip="1" class="form-control rounded-3" value="<%= merchant.business_license_image || '' %>" placeholder="Tải ảnh lên từ máy hoặc dán URL..." required />
                 <button type="button" class="btn btn-outline-danger rounded-pill px-3 fw-bold text-nowrap" onclick="document.getElementById('licenseFile').click()">
                   <i class="bi bi-cloud-arrow-up me-1"></i> Tải ảnh GPKD
+                </button>
+                <button type="button" class="btn btn-outline-primary rounded-pill px-3 fw-bold text-nowrap" onclick="scanWithSmartReader('business_license', 'business_license_image')" title="Trích xuất tự động bằng VNPT SmartReader OCR">
+                  <i class="bi bi-upc-scan me-1"></i> Quét AI OCR
                 </button>
                 <input type="file" id="licenseFile" class="d-none" accept="image/*" onchange="uploadMerchantFile(this, 'business_license_image', 'license_prev')" />
               </div>
             </div>
+          </div>
+
+          <div id="ocopCertUploadCard" class="upload-drop mb-3" style="border-color:#f59e0b;background:#fffdf5;">
+            <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
+              <label class="form-label small fw-bold mb-0">
+                <i class="bi bi-award-fill text-warning me-1"></i>Ảnh Giấy chứng nhận sản phẩm OCOP (3–5 sao)
+                <span class="badge bg-dark text-warning rounded-pill ms-1" style="font-size:0.68rem;">Tải ảnh lên → AI tự điền Mục 2</span>
+              </label>
+              <span class="size-hint" style="background:#fef3c7;border-color:#fde68a;color:#92400e;"><i class="bi bi-shield-check"></i> VNPT SmartReader tự đọc &amp; mở khóa Mục 2</span>
+            </div>
+            <div class="d-flex align-items-center gap-3 flex-wrap">
+              <img id="ocop_cert_prev" src="<%= merchant.ocop_certificate_image || '' %>"
+                   class="rounded-3 border bg-white <%= merchant.ocop_certificate_image ? '' : 'd-none' %>"
+                   style="width:128px;height:90px;object-fit:cover;cursor:pointer;"
+                   onclick="previewFullImg(this.src)" />
+              <div class="flex-grow-1 d-flex gap-2 flex-wrap">
+                <input type="text" id="ocop_certificate_image" name="ocop_certificate_image" data-voice-skip="1" class="form-control rounded-3" value="<%= merchant.ocop_certificate_image || '' %>" placeholder="Tải ảnh Giấy chứng nhận sản phẩm OCOP hoặc dán URL..." />
+                <button type="button" id="btnUploadOcopCert" class="btn btn-warning text-dark rounded-pill px-3 fw-bold text-nowrap shadow-sm" onclick="document.getElementById('ocopCertFile').click()">
+                  <i class="bi bi-cloud-arrow-up-fill me-1"></i> Tải giấy CN OCOP (AI đọc)
+                </button>
+                <button type="button" class="btn btn-outline-primary rounded-pill px-3 fw-bold text-nowrap" onclick="scanWithSmartReader('ocop_certificate', 'ocop_certificate_image', true)" title="Gọi VNPT SmartReader OCR đọc lại và điền Mục 2">
+                  <i class="bi bi-upc-scan me-1"></i> Quét lại VNPT OCR
+                </button>
+                <input type="file" id="ocopCertFile" class="d-none" accept="image/*" onchange="uploadMerchantFile(this, 'ocop_certificate_image', 'ocop_cert_prev', true)" />
+              </div>
+            </div>
+            <div id="smartReaderResultBox" class="mt-2 small d-none"></div>
           </div>
 
           <div class="upload-drop mb-4">
@@ -210,9 +348,15 @@
             <div class="col-12"><strong>Địa chỉ:</strong> <%= merchant.shop_address || '-' %></div>
             <div class="col-12"><strong>Mô tả:</strong> <%= merchant.shop_desc %></div>
             <% if (merchant.business_license_image) { %>
-              <div class="col-12">
+              <div class="col-md-6">
                 <strong class="d-block mb-2">Ảnh Giấy phép kinh doanh đã nộp:</strong>
                 <img src="<%= merchant.business_license_image %>" class="rounded-3 border bg-white" style="max-height:180px;cursor:pointer;" onclick="previewFullImg(this.src)" />
+              </div>
+            <% } %>
+            <% if (merchant.ocop_certificate_image) { %>
+              <div class="col-md-6">
+                <strong class="d-block mb-2">Ảnh Giấy chứng nhận sản phẩm OCOP đã nộp:</strong>
+                <img src="<%= merchant.ocop_certificate_image %>" class="rounded-3 border bg-white" style="max-height:180px;cursor:pointer;" onclick="previewFullImg(this.src)" />
               </div>
             <% } %>
           </div>
@@ -221,6 +365,9 @@
 
     <% } else { %>
       <!-- ĐÃ ĐƯỢC DUYỆT BÁN -->
+      <%
+        const mEstRev = myBookings.reduce((sum, b) => sum + ((parseInt(b.quantity, 10) || 1) * (parseInt(b.shop_price, 10) || 0)), 0);
+      %>
       <div class="alert alert-success border-0 rounded-4 d-flex justify-content-between align-items-center flex-wrap gap-3 mb-4 shadow-sm p-3 px-4">
         <div class="d-flex align-items-center gap-2">
           <i class="bi bi-patch-check-fill fs-4 text-success"></i>
@@ -229,10 +376,115 @@
             <div class="small text-muted">Bạn có thể đăng tải và quản lý sản phẩm OCOP / Workshop tại <%= locality.name %>.</div>
           </div>
         </div>
-        <button class="btn btn-ms-primary rounded-pill px-4 py-2" data-bs-toggle="modal" data-bs-target="#mShopModal" onclick="openMShop()">
-          <i class="bi bi-plus-lg me-1"></i> Đăng Bán Sản Phẩm Mới
-        </button>
+        <div class="d-flex gap-2 flex-wrap align-items-center">
+          <div class="btn-group shadow-sm rounded-pill overflow-hidden border bg-white" role="group" aria-label="Xuất báo cáo gian hàng">
+            <button type="button" class="btn btn-sm btn-light border-0 px-3 py-2 fw-bold text-success" onclick="exportMerchantDashboard('excel')"><i class="bi bi-file-earmark-excel-fill me-1"></i>Excel</button>
+            <button type="button" class="btn btn-sm btn-light border-0 border-start px-3 py-2 fw-bold text-primary" onclick="exportMerchantDashboard('word')"><i class="bi bi-file-earmark-word-fill me-1"></i>Word</button>
+            <button type="button" class="btn btn-sm btn-light border-0 border-start px-3 py-2 fw-bold text-danger" onclick="exportMerchantDashboard('pdf')"><i class="bi bi-file-earmark-pdf-fill me-1"></i>PDF</button>
+          </div>
+          <button class="btn btn-ms-primary rounded-pill px-4 py-2" data-bs-toggle="modal" data-bs-target="#mShopModal" onclick="openMShop()">
+            <i class="bi bi-plus-lg me-1"></i> Đăng Bán Sản Phẩm Mới
+          </button>
+        </div>
       </div>
+
+      <!-- Merchant KPI & Chart -->
+      <div class="row g-3 mb-4">
+        <div class="col-md-4">
+          <div class="card border-0 shadow-sm rounded-4 p-3 bg-white h-100">
+            <div class="small text-muted">Sản phẩm đang bán</div>
+            <div class="fs-3 fw-bold" style="color:#922724;"><%= myShops.length %></div>
+          </div>
+        </div>
+        <div class="col-md-4">
+          <div class="card border-0 shadow-sm rounded-4 p-3 bg-white h-100">
+            <div class="small text-muted">Đơn khách đặt mua</div>
+            <div class="fs-3 fw-bold text-primary"><%= myBookings.length %></div>
+          </div>
+        </div>
+        <div class="col-md-4">
+          <div class="card border-0 shadow-sm rounded-4 p-3 bg-white h-100">
+            <div class="small text-muted">Doanh thu ước tính</div>
+            <div class="fs-3 fw-bold text-success"><%= new Intl.NumberFormat('vi-VN').format(mEstRev) %>đ</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card border-0 shadow-sm rounded-4 p-4 bg-white mb-4">
+        <h6 class="fw-bold mb-1"><i class="bi bi-bar-chart-fill me-2" style="color:#922724;"></i>Biểu Đồ Giá &amp; Sản Phẩm Gian Hàng</h6>
+        <p class="small text-muted mb-3">Thống kê trực quan giá bán sản phẩm của gian hàng bạn</p>
+        <div style="position:relative;height:210px;">
+          <canvas id="merchantProductChart"></canvas>
+        </div>
+      </div>
+
+      <script>
+        (function () {
+          const mShops = <%- JSON.stringify(myShops) %>;
+          const mBookings = <%- JSON.stringify(myBookings) %>;
+          const shopName = <%- JSON.stringify(merchant.shop_name || merchant.full_name) %>;
+          const locName = <%- JSON.stringify(locality.name) %>;
+          const estRev = <%= mEstRev %>;
+          const fmtVnd = (n) => new Intl.NumberFormat('vi-VN').format(Number(n) || 0) + 'đ';
+
+          if (typeof Chart !== 'undefined') {
+            Chart.defaults.font.family = "'Archivo', system-ui, sans-serif";
+            const ctx = document.getElementById('merchantProductChart');
+            if (ctx) {
+              new Chart(ctx, {
+                type: 'bar',
+                data: {
+                  labels: mShops.length ? mShops.map((s) => s.title.length > 26 ? s.title.slice(0, 26) + '…' : s.title) : ['Chưa có sản phẩm'],
+                  datasets: [{
+                    label: 'Giá bán (VNĐ)',
+                    data: mShops.length ? mShops.map((s) => s.price || 0) : [0],
+                    backgroundColor: '#922724',
+                    borderRadius: 6
+                  }]
+                },
+                options: {
+                  responsive: true,
+                  maintainAspectRatio: false,
+                  plugins: { legend: { display: false } },
+                  scales: { y: { beginAtZero: true }, x: { grid: { display: false } } }
+                }
+              });
+            }
+          }
+
+          window.exportMerchantDashboard = function (format) {
+            if (!window.LecoDashboardExport) return;
+            const payload = {
+              filename: 'bao-cao-gian-hang',
+              title: `BÁO CÁO GIAN HÀNG - ${shopName.toUpperCase()}`,
+              subtitle: `Kênh Chủ Bán Hàng tại ${locName} — LECO-LINK TP.HCM`,
+              author: shopName,
+              chartIds: [{ id: 'merchantProductChart', title: 'Biểu đồ Giá bán Sản phẩm' }],
+              kpis: [
+                { label: 'Sản phẩm đang bán', value: mShops.length, note: '' },
+                { label: 'Đơn khách đặt mua', value: mBookings.length, note: '' },
+                { label: 'Doanh thu ước tính', value: fmtVnd(estRev), note: '' },
+                { label: 'Địa phương', value: locName, note: '' }
+              ],
+              tables: [
+                {
+                  title: 'Danh sách sản phẩm đang đăng bán',
+                  columns: ['Tên sản phẩm', 'Quy cách', 'Giá bán'],
+                  rows: mShops.map((s) => [s.title, s.duration || '', fmtVnd(s.price)])
+                },
+                {
+                  title: 'Đơn khách hàng đặt mua',
+                  columns: ['Khách hàng', 'SĐT', 'Sản phẩm', 'Số lượng', 'Ngày đặt'],
+                  rows: mBookings.map((b) => [b.full_name, b.phone || '', b.shop_title, b.quantity, b.booking_date || ''])
+                }
+              ]
+            };
+            if (format === 'excel') window.LecoDashboardExport.exportExcel(payload);
+            else if (format === 'word') window.LecoDashboardExport.exportWord(payload);
+            else window.LecoDashboardExport.exportPdf(payload);
+          };
+        })();
+      </script>
 
       <h5 class="fw-bold mb-3">Sản phẩm đang đăng bán (<%= myShops.length %>)</h5>
       <div class="card border-0 shadow-sm rounded-4 overflow-hidden mb-5 bg-white">
@@ -380,8 +632,9 @@
     }
     document.addEventListener('DOMContentLoaded', renderShopPhotos);
 
-    async function uploadMerchantFile(input, targetId, previewId) {
+    async function uploadMerchantFile(input, targetId, previewId, autoScanOcop = false) {
       if (!input.files || !input.files[0]) return;
+      const pickedName = input.files[0].name || '';
       const fd = new FormData();
       fd.append('image', input.files[0]);
       try {
@@ -391,7 +644,13 @@
         if (inp) inp.value = res.url;
         const prev = document.getElementById(previewId);
         if (prev) { prev.src = res.url; prev.classList.remove('d-none'); }
-        showToast('Tải ảnh lên thành công! Nhớ bấm nút Lưu / Gửi hồ sơ bên dưới.');
+
+        if (autoScanOcop) {
+          showToast('Đã tải ảnh Giấy chứng nhận OCOP! Đang gọi VNPT SmartReader AI để tự điền Mục 2...');
+          await scanWithSmartReader('ocop_certificate', targetId, true, pickedName);
+        } else {
+          showToast('Tải ảnh lên thành công! Nhớ bấm nút Lưu / Gửi hồ sơ bên dưới.');
+        }
       } catch (err) {
         showToast(err.message, 'error');
       } finally {
@@ -478,6 +737,151 @@
       }).then(r => r.json());
       if (res.success) { showToast(res.message); setTimeout(() => location.reload(), 400); }
     }
+
+    function scrollToOcopCertUpload(openPicker = false) {
+      const card = document.getElementById('ocopCertUploadCard');
+      if (card) {
+        card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        card.classList.add('ocop-cert-highlight');
+        setTimeout(() => card.classList.remove('ocop-cert-highlight'), 2600);
+      }
+      if (openPicker) {
+        setTimeout(() => document.getElementById('ocopCertFile')?.click(), 380);
+      }
+    }
+
+    function unlockSection2(manualMode = false) {
+      const wrap = document.getElementById('section2Wrapper');
+      const pill = document.getElementById('section2StatusPill');
+      if (wrap) {
+        wrap.classList.remove('section2-locked', 'section2-scanning');
+        wrap.querySelectorAll('.section2-fields input, .section2-fields textarea, .section2-fields select').forEach((el) => {
+          el.removeAttribute('readonly');
+          el.removeAttribute('tabindex');
+        });
+      }
+      if (pill) {
+        pill.className = 'badge rounded-pill px-3 py-1.5 bg-success bg-opacity-10 text-success border border-success border-opacity-25';
+        pill.innerHTML = manualMode
+          ? '<i class="bi bi-unlock-fill me-1"></i>Đã mở khóa thủ công'
+          : '<i class="bi bi-cpu-fill me-1"></i>VNPT SmartReader đã đọc &amp; tự điền Mục 2';
+      }
+    }
+
+    async function scanWithSmartReader(docType, inputId, forceFillSection2 = false, fileName = '') {
+      const imgUrl = (document.getElementById(inputId)?.value || '').trim();
+      const box = document.getElementById('smartReaderResultBox');
+      const wrap = document.getElementById('section2Wrapper');
+      const aiBanner = document.getElementById('section2AiBanner');
+
+      if (!imgUrl) {
+        showToast('Vui lòng tải ảnh giấy tờ lên trước khi bấm Quét AI OCR.', 'error');
+        return;
+      }
+
+      if (docType === 'ocop_certificate' && wrap) {
+        wrap.classList.add('section2-scanning');
+      }
+      if (box) {
+        box.className = 'mt-2 small alert alert-info rounded-3 py-2 px-3 mb-0';
+        box.innerHTML = '<i class="bi bi-hourglass-split me-1"></i>Đang gửi ảnh tới <strong>VNPT SmartReader API</strong> để đọc Giấy chứng nhận và điền tự động Mục 2...';
+      }
+
+      try {
+        const res = await fetch('/api/ai/smartreader/ocr', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            doc_type: docType,
+            image_url: imgUrl,
+            locality_name: <%- JSON.stringify(locality.name || '') %>,
+            file_name: fileName
+          })
+        }).then(r => r.json());
+        if (!res.success) throw new Error(res.message || 'Không thể quét OCR');
+
+        const ext = res.extracted || {};
+        const shouldFill = forceFillSection2 || docType === 'ocop_certificate';
+        const filledEls = [];
+
+        const setField = (selector, val) => {
+          const el = document.querySelector(selector);
+          if (!el || !val) return;
+          if (shouldFill || !el.value) {
+            el.value = val;
+            el.dispatchEvent(new Event('input', { bubbles: true }));
+            el.dispatchEvent(new Event('change', { bubbles: true }));
+            el.classList.add('ocr-autofilled-field');
+            filledEls.push(el);
+          }
+        };
+
+        setField('[name="shop_name"]', ext.shop_name);
+        setField('[name="ocop_product_name"]', ext.product_name);
+        setField('[name="ocop_stars_text"]', ext.stars ? `OCOP ${ext.stars} sao` : '');
+        const validityStr = [
+          ext.decision_number ? `QĐ ${ext.decision_number}` : '',
+          ext.issue_date ? `Cấp: ${ext.issue_date}` : '',
+          ext.expiry_date ? `Hạn: ${ext.expiry_date}` : ''
+        ].filter(Boolean).join(' · ');
+        setField('[name="ocop_validity_text"]', validityStr);
+        setField('[name="shop_address"]', ext.shop_address);
+        setField('[name="shop_desc"]', ext.shop_desc);
+        if (ext.shop_category) {
+          const sel = document.querySelector('[name="shop_category"]');
+          if (sel) {
+            const matchOpt = Array.from(sel.options).find(o => o.value === ext.shop_category || o.text.includes(ext.shop_category));
+            if (matchOpt) { sel.value = matchOpt.value; sel.classList.add('ocr-autofilled-field'); filledEls.push(sel); }
+          }
+        }
+
+        if (docType === 'ocop_certificate') {
+          unlockSection2(false);
+          if (wrap) {
+            wrap.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          }
+        }
+
+        const modeLabel = res.mode === 'live' ? 'VNPT SmartReader API (LIVE)' : 'VNPT SmartReader (Chờ gắn API Key)';
+        const pct = Math.round((res.confidence || 0) * 100);
+        const summaryMeta = [
+          ext.product_name ? `Sản phẩm: <strong>${ext.product_name}</strong>` : '',
+          ext.decision_number ? `Số QĐ: <strong>${ext.decision_number}</strong>` : '',
+          ext.stars ? `Hạng: <strong>OCOP ${ext.stars}★</strong>` : '',
+          ext.issue_date ? `Ngày cấp: <strong>${ext.issue_date}</strong>` : '',
+          ext.expiry_date ? `Hiệu lực 36 tháng đến: <strong>${ext.expiry_date}</strong>` : ''
+        ].filter(Boolean).join(' · ');
+        const expiredWarn = ext.is_expired_36m
+          ? `<div class="mt-1 p-2 rounded-3 bg-danger bg-opacity-10 border border-danger text-danger fw-bold"><i class="bi bi-exclamation-triangle-fill me-1"></i>Cảnh báo Rule Engine (QĐ 26/2026/QĐ-TTg): Giấy chứng nhận OCOP này đã quá thời hạn 36 tháng (hết hạn ${ext.expiry_date || ''}) — Admin địa phương sẽ đánh dấu Rủi ro Cao nếu không bổ sung quyết định gia hạn!</div>`
+          : '';
+
+        const alertHtml = `
+          <div class="d-flex justify-content-between align-items-center flex-wrap gap-1 mb-1">
+            <strong><i class="bi bi-cpu-fill me-1"></i>${modeLabel}</strong>
+            <span class="badge ${res.needs_human_review ? 'bg-warning text-dark' : 'bg-success'} rounded-pill">Độ tin cậy OCR: ${pct}%</span>
+          </div>
+          ${summaryMeta ? `<div class="mb-1">${summaryMeta}</div>` : ''}
+          <div>${res.note || ''}</div>
+          ${expiredWarn}
+        `;
+
+        if (box) {
+          box.className = 'mt-2 small alert ' + (res.needs_human_review ? 'alert-warning' : 'alert-success') + ' rounded-3 py-2 px-3 mb-0';
+          box.innerHTML = alertHtml;
+        }
+        if (aiBanner && docType === 'ocop_certificate') {
+          aiBanner.className = 'small alert ' + (res.needs_human_review ? 'alert-warning' : 'alert-success') + ' rounded-4 py-2 px-3 mb-3 border-0 shadow-sm';
+          aiBanner.innerHTML = alertHtml;
+        }
+
+        showToast('VNPT SmartReader đã tự điền thông tin Mục 2! Vui lòng kiểm tra lại trước khi gửi.');
+        setTimeout(() => filledEls.forEach(el => el.classList.remove('ocr-autofilled-field')), 5500);
+      } catch (err) {
+        if (wrap) wrap.classList.remove('section2-scanning');
+        showToast(err.message, 'error');
+      }
+    }
   </script>
+  <script src="/js/smartbot-voice.js?v=6"></script>
 </body>
 </html>

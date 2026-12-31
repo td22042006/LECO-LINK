@@ -61,6 +61,8 @@ function initSchema() {
       origin TEXT NOT NULL,
       stars INTEGER DEFAULT 5,
       badge TEXT DEFAULT 'OCOP 5★',
+      price INTEGER DEFAULT 0,
+      unit TEXT DEFAULT 'Sản phẩm',
       image TEXT,
       fallback_image TEXT,
       description TEXT,
@@ -69,6 +71,19 @@ function initSchema() {
       is_active INTEGER DEFAULT 1,
       created_at TEXT DEFAULT CURRENT_TIMESTAMP,
       updated_at TEXT DEFAULT CURRENT_TIMESTAMP
+    );
+
+    CREATE TABLE IF NOT EXISTS ocop_orders (
+      id TEXT PRIMARY KEY,
+      customer_name TEXT NOT NULL,
+      customer_phone TEXT NOT NULL,
+      customer_address TEXT DEFAULT '',
+      note TEXT DEFAULT '',
+      items_json TEXT NOT NULL,
+      total_items INTEGER DEFAULT 1,
+      total_amount INTEGER DEFAULT 0,
+      status TEXT DEFAULT 'confirmed',
+      created_at TEXT DEFAULT CURRENT_TIMESTAMP
     );
 
     CREATE TABLE IF NOT EXISTS localities (
@@ -181,6 +196,29 @@ function initSchema() {
   `);
 }
 
+function ensureOcopPricesInDb() {
+  const defaultOcopPrices = [
+    { id: 'mat-ong-can-gio', price: 320000, unit: 'Chai 500ml' },
+    { id: 'rau-vietgap-cu-chi', price: 65000, unit: 'Combo 1kg' },
+    { id: 'ca-phe-rang-xay', price: 185000, unit: 'Gói 500g' },
+    { id: 'kho-ca-dua-can-gio', price: 540000, unit: 'Túi 500g' },
+    { id: 'thu-cong-my-nghe', price: 680000, unit: 'Bộ sản phẩm' },
+    { id: 'banh-trang-cu-chi', price: 85000, unit: 'Xấp 500g' },
+    { id: 'mat-dua-nuoc-vietnipa', price: 165000, unit: 'Chai 375g' },
+    { id: 'mai-vang-huu-duc', price: 1250000, unit: 'Chậu bonsai' },
+    { id: 'ho-tieu-bau-may', price: 195000, unit: 'Hũ 250g' }
+  ];
+  let updated = 0;
+  const priceStmt = db.prepare(`UPDATE ocop_products SET price = ?, unit = ? WHERE id = ? AND (price IS NULL OR price <= 0)`);
+  for (const item of defaultOcopPrices) {
+    try { updated += priceStmt.run(item.price, item.unit, item.id).changes || 0; } catch (_) {}
+  }
+  try {
+    updated += db.prepare(`UPDATE ocop_products SET price = CASE WHEN stars >= 5 THEN 250000 WHEN stars = 4 THEN 165000 ELSE 120000 END, unit = COALESCE(NULLIF(unit, ''), 'Sản phẩm') WHERE price IS NULL OR price <= 0`).run().changes || 0;
+  } catch (_) {}
+  return updated;
+}
+
 function migrateSchema() {
   // Safe migration: add new columns to localities, users & news_articles if they don't exist
   const cols = [
@@ -204,14 +242,20 @@ function migrateSchema() {
     "ALTER TABLE users ADD COLUMN id_card TEXT DEFAULT ''",
     "ALTER TABLE users ADD COLUMN shop_address TEXT DEFAULT ''",
     "ALTER TABLE users ADD COLUMN business_license_image TEXT DEFAULT ''",
+    "ALTER TABLE users ADD COLUMN ocop_certificate_image TEXT DEFAULT ''",
     "ALTER TABLE users ADD COLUMN shop_photos_json TEXT DEFAULT '[]'",
     "ALTER TABLE users ADD COLUMN merchant_feedback TEXT DEFAULT ''",
     "ALTER TABLE news_articles ADD COLUMN locality_id TEXT DEFAULT ''",
-    "ALTER TABLE news_articles ADD COLUMN spot_slug TEXT DEFAULT ''"
+    "ALTER TABLE news_articles ADD COLUMN spot_slug TEXT DEFAULT ''",
+    "ALTER TABLE ocop_products ADD COLUMN price INTEGER DEFAULT 0",
+    "ALTER TABLE ocop_products ADD COLUMN unit TEXT DEFAULT 'Sản phẩm'"
   ];
   for (const sql of cols) {
     try { db.exec(sql); } catch (e) { /* column already exists - safe to ignore */ }
   }
+
+  // Backfill realistic market prices & units for OCOP products that don't have one yet
+  ensureOcopPricesInDb();
 
   // Populate rich story content for existing localities (only if story is empty)
   const localityRichData = [
@@ -1012,6 +1056,37 @@ function deleteCityItinerary(id, ownerKey) {
   return run('DELETE FROM city_itineraries WHERE id = ? AND owner_key = ?', [id, ownerKey]);
 }
 
+function createOcopOrder({ customerName, customerPhone, customerAddress, note, items }) {
+  const id = uuidv4();
+  const cleanItems = Array.isArray(items) ? items : [];
+  const totalItems = cleanItems.reduce((sum, i) => sum + (parseInt(i.qty, 10) || 1), 0);
+  const totalAmount = cleanItems.reduce((sum, i) => sum + ((parseInt(i.price, 10) || 0) * (parseInt(i.qty, 10) || 1)), 0);
+  run(
+    `INSERT INTO ocop_orders (id, customer_name, customer_phone, customer_address, note, items_json, total_items, total_amount, status)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'confirmed')`,
+    [
+      id,
+      String(customerName || '').trim(),
+      String(customerPhone || '').trim(),
+      String(customerAddress || '').trim(),
+      String(note || '').trim(),
+      JSON.stringify(cleanItems),
+      totalItems,
+      totalAmount
+    ]
+  );
+  return get('SELECT * FROM ocop_orders WHERE id = ?', [id]);
+}
+
+function getOcopOrders(limit = 50) {
+  const rows = all('SELECT * FROM ocop_orders ORDER BY created_at DESC LIMIT ?', [limit]);
+  return rows.map((r) => {
+    let items = [];
+    try { items = JSON.parse(r.items_json || '[]'); } catch (_) { items = []; }
+    return { ...r, items };
+  });
+}
+
 module.exports = {
   db,
   DB_PATH,
@@ -1021,6 +1096,7 @@ module.exports = {
   setWriteListener,
   notifyWrite,
   getSettingsMap,
+  ensureOcopPricesInDb,
   normalizeAdministrativeUnitsInDb,
   getPublicSiteData,
   getCitySupportMessages,
@@ -1029,5 +1105,7 @@ module.exports = {
   saveCityItinerary,
   updateCityItinerary,
   getCityItineraries,
-  deleteCityItinerary
+  deleteCityItinerary,
+  createOcopOrder,
+  getOcopOrders
 };
