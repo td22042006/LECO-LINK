@@ -1,5 +1,5 @@
 /* ============================================================
-   EDITORIAL-HOME.CSS — LECO-LINK TP.HCM Design System
+   EDITORIAL-HOME.CSS - LECO-LINK TP.HCM Design System
    Ảnh 1 (Minimalist Rounded-28px + Bento + 5-Cat + 4-Col OCOP)
    + Ảnh 2 (3D Coverflow 5-Card Carousel + Motion Background)
    Colors: Crimson #922724 | Navy #0B1B3A | Ink #0F172A | Canvas #FFFFFF / #F6F7FB
@@ -55,7 +55,7 @@
   left: 140%;
 }
 
-/* 2. HEADER — STICKY TRANSLUCENT BLUR WHITE (SECTION 1)
+/* 2. HEADER - STICKY TRANSLUCENT BLUR WHITE (SECTION 1)
    ------------------------------------------------------------ */
 .navbar-main.navbar-coca {
   position: sticky;
@@ -397,7 +397,7 @@ body.page-home-editorial .reviews-section {
   transform: translateY(0);
 }
 
-/* 4. SECTION 2 — HERO GIANT ROUNDED-28PX CARD (ẢNH 1)
+/* 4. SECTION 2 - HERO GIANT ROUNDED-28PX CARD (ẢNH 1)
    ------------------------------------------------------------ */
 .yc-hero-section {
   background: #ffffff;
@@ -763,7 +763,7 @@ body.page-home-editorial .reviews-section {
   transform: translateY(-1px);
 }
 
-/* 5. SECTION 3 — BENTO 3 Ô (GIỐNG ẢNH 1)
+/* 5. SECTION 3 - BENTO 3 Ô (GIỐNG ẢNH 1)
    ------------------------------------------------------------ */
 .yc-bento-section {
   background: #ffffff;
@@ -1126,7 +1126,7 @@ body.page-home-editorial .reviews-section {
   font-size: 1rem;
 }
 
-/* 6. SECTION 4 — CAROUSEL 3D COVERFLOW TRÊN NỀN NAVY ĐẬM NGUYÊN KHỐI (KHÔNG NỀN ĐỘNG)
+/* 6. SECTION 4 - CAROUSEL 3D COVERFLOW TRÊN NỀN NAVY ĐẬM NGUYÊN KHỐI (KHÔNG NỀN ĐỘNG)
    ------------------------------------------------------------ */
 .ed-coverflow-section {
   position: relative;
@@ -1456,7 +1456,7 @@ body.page-home-editorial .reviews-section {
   background: #60a5fa;
 }
 
-/* 7. SECTION 5 — 5 CATEGORY TILES (ẢNH 1 "Подберите своё устройство")
+/* 7. SECTION 5 - 5 CATEGORY TILES (ẢNH 1 "Подберите своё устройство")
    ------------------------------------------------------------ */
 .yc-categories-section {
   background: #ffffff;
@@ -1525,7 +1525,7 @@ body.page-home-editorial .reviews-section {
   line-height: 1.4;
 }
 
-/* 8. SECTION 6 — 4-COLUMN OCOP PRODUCT GRID (NỀN KEM ẤM PHÂN TÁCH RÕ)
+/* 8. SECTION 6 - 4-COLUMN OCOP PRODUCT GRID (NỀN KEM ẤM PHÂN TÁCH RÕ)
    ------------------------------------------------------------ */
 .yc-ocop-section {
   background: #faf4f2;
@@ -1678,7 +1678,7 @@ body.page-home-editorial .reviews-section {
   transform: scale(1.08);
 }
 
-/* 9. SECTION 7 — DIGITAL ECOSYSTEM 2-COLUMN SHOWCASE (NỀN XANH BĂNG NHẠT)
+/* 9. SECTION 7 - DIGITAL ECOSYSTEM 2-COLUMN SHOWCASE (NỀN XANH BĂNG NHẠT)
    ------------------------------------------------------------ */
 .yc-eco-section {
   background: #eef4fb;
@@ -1908,7 +1908,7 @@ body.page-home-editorial .reviews-section {
   margin-top: 5px;
 }
 
-/* 10. SECTION 8, 9, 10 — MAP (TRẮNG), NEWS (XÁM XANH), REVIEWS (TRẮNG)
+/* 10. SECTION 8, 9, 10 - MAP (TRẮNG), NEWS (XÁM XANH), REVIEWS (TRẮNG)
    ------------------------------------------------------------ */
 .yc-map-section {
   background: #ffffff;
@@ -2062,7 +2062,7 @@ body.page-home-editorial .reviews-section {
   }
 }
 
-/* 11. SECTION 11 — PARTNERS & TRUST COMMITMENT STRIP (HỒNG PHẤN ẤM NỐI FOOTER ĐỎ)
+/* 11. SECTION 11 - PARTNERS & TRUST COMMITMENT STRIP (HỒNG PHẤN ẤM NỐI FOOTER ĐỎ)
    ------------------------------------------------------------ */
 .ed-partners-light {
   background: #faf2f2 !important;
@@ -2252,7 +2252,7 @@ body.page-home-editorial .reviews-section {
   color: var(--yc-crimson);
 }
 
-/* 12. SECTION 12 — CLASSIC CRIMSON-MAROON FOOTER (#922724)
+/* 12. SECTION 12 - CLASSIC CRIMSON-MAROON FOOTER (#922724)
    ------------------------------------------------------------ */
 .footer-main {
   background: linear-gradient(160deg, #7f1d1d 0%, #922724 55%, #751b19 100%) !important;
@@ -2417,7 +2417,7 @@ body.page-home-editorial .reviews-section {
     padding: clamp(20px, 2.8vh, 28px);
   }
 
-  /* Section 4: 3D Coverflow — Badge + 2-Line Title + 5 Cards + Arrows + Dots ALL inside 1 screen */
+  /* Section 4: 3D Coverflow - Badge + 2-Line Title + 5 Cards + Arrows + Dots ALL inside 1 screen */
   .ed-coverflow-section {
     min-height: calc(100svh - 76px);
     display: flex;
@@ -2462,12 +2462,12 @@ body.page-home-editorial .reviews-section {
     margin-top: clamp(8px, 1.2vh, 12px);
   }
 
-  /* Section 5: 5 Categories — sleek compact band */
+  /* Section 5: 5 Categories - sleek compact band */
   .yc-categories-section {
     padding: clamp(26px, 4vh, 46px) 0 clamp(18px, 2.6vh, 30px);
   }
 
-  /* Section 6: OCOP 4-Col Grid — compact clean fit */
+  /* Section 6: OCOP 4-Col Grid - compact clean fit */
   .yc-ocop-section {
     min-height: calc(100svh - 76px);
     display: flex;
@@ -2541,7 +2541,7 @@ body.page-home-editorial .reviews-section {
     height: clamp(280px, 47vh, 400px);
   }
 
-  /* Section 9: News — snug natural height (no excess whitespace before marquee) */
+  /* Section 9: News - snug natural height (no excess whitespace before marquee) */
   .yc-news-section {
     min-height: auto;
     padding: clamp(42px, 5.2vh, 64px) 0;
@@ -2554,7 +2554,7 @@ body.page-home-editorial .reviews-section {
     padding: clamp(14px, 1.8vh, 18px);
   }
 
-  /* Section 10: Reviews — snug natural height right below marquee */
+  /* Section 10: Reviews - snug natural height right below marquee */
   .yc-reviews-section {
     min-height: auto;
     padding: clamp(42px, 5.2vh, 64px) 0;
@@ -2572,7 +2572,7 @@ body.page-home-editorial .reviews-section {
 }
 
 
-/* 16. HIST-INSPIRED FLOWING RIBBON WAVE BACKGROUND (SECTION 3 — BENTO)
+/* 16. HIST-INSPIRED FLOWING RIBBON WAVE BACKGROUND (SECTION 3 - BENTO)
    ------------------------------------------------------------ */
 .yc-bento-has-waves {
   position: relative;

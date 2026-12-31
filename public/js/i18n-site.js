@@ -76,8 +76,7 @@
     'Danh sách': 'List View',
 
     // Page Titles
-    'LECO-LINK — LOCAL ECOSYSTEM LINK': 'LECO-LINK - LOCAL ECOSYSTEM LINK',
-    'LECO-LINK - LOCAL ECOSYSTEM LINK': 'LECO-LINK - LOCAL ECOSYSTEM LINK',
+      'LECO-LINK - LOCAL ECOSYSTEM LINK': 'LECO-LINK - LOCAL ECOSYSTEM LINK',
     'AI Thiết Kế Hành Trình - LECO-LINK TP.HCM': 'AI Journey Planner - LECO-LINK HCMC',
     'Sản phẩm OCOP - LECO-LINK': 'OCOP Products - LECO-LINK',
     'Địa phương Du lịch - LECO-LINK': 'Local Destinations - LECO-LINK',

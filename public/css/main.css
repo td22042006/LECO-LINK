@@ -1,5 +1,5 @@
 /* ============================================================
-   MAIN.CSS — LECO-LINK: Local Ecosystem Link (TP.HCM)
+   MAIN.CSS - LECO-LINK: Local Ecosystem Link (TP.HCM)
    ============================================================ */
 
 *,
@@ -794,7 +794,7 @@ h1, h2, h3, h4 {
   }
 }
 
-/* 5. SECTION 2A — SẢN PHẨM OCOP (Gọn vừa vặn theo Feedback 1)
+/* 5. SECTION 2A - SẢN PHẨM OCOP (Gọn vừa vặn theo Feedback 1)
    ------------------------------------------------------------ */
 .ocop-section {
   padding: 18px 0 10px;
@@ -884,7 +884,7 @@ h1, h2, h3, h4 {
   margin-top: 2px;
 }
 
-/* 6. SECTION 2B — CÁC ĐỊA PHƯƠNG DU LỊCH (Fit gọn trong khung nhìn)
+/* 6. SECTION 2B - CÁC ĐỊA PHƯƠNG DU LỊCH (Fit gọn trong khung nhìn)
    ------------------------------------------------------------ */
 .dest-section {
   padding: 12px 0 22px;
@@ -1029,7 +1029,7 @@ h1, h2, h3, h4 {
   background: var(--color-primary);
 }
 
-/* 7. SECTION 3 — GIỚI THIỆU & BẢN ĐỒ LEAFLET THỰC TẾ (Feedback 2)
+/* 7. SECTION 3 - GIỚI THIỆU & BẢN ĐỒ LEAFLET THỰC TẾ (Feedback 2)
    ------------------------------------------------------------ */
 .info-section {
   padding: 28px 0 48px;
@@ -1285,7 +1285,7 @@ h1, h2, h3, h4 {
   font-size: 0.7rem;
 }
 
-/* 8. SECTION 4 — TIN TỨC ("Nhịp sống & Trải nghiệm" — discoverhcmc.com style)
+/* 8. SECTION 4 - TIN TỨC ("Nhịp sống & Trải nghiệm" - discoverhcmc.com style)
    ------------------------------------------------------------ */
 .news-section {
   padding: 36px 0 56px;
@@ -1459,7 +1459,7 @@ h1, h2, h3, h4 {
   text-align: center;
 }
 
-/* 9. SECTION 5 — CẢM NHẬN DU KHÁCH
+/* 9. SECTION 5 - CẢM NHẬN DU KHÁCH
    ------------------------------------------------------------ */
 .reviews-section {
   padding: 36px 0 64px;
@@ -1766,7 +1766,7 @@ h1, h2, h3, h4 {
   margin-top: 2px;
 }
 
-/* 10B. FOOTER (Upgraded Multi-Column with About Us & Contact — Feedback 6)
+/* 10B. FOOTER (Upgraded Multi-Column with About Us & Contact - Feedback 6)
    ------------------------------------------------------------ */
 .footer-main {
   background: linear-gradient(160deg, #7F1D1D 0%, #922724 55%, #751B19 100%);

@@ -1,5 +1,5 @@
 /* ============================================================================
-   LECO-LINK TP.HCM — AI Dashboard Scanner & Business Forecast Studio
+   LECO-LINK TP.HCM - AI Dashboard Scanner & Business Forecast Studio
    Works on BOTH City Admin Dashboard (/admin) & Locality Admin Dashboards
    - Calls POST /api/ai/dashboard-forecast (real SQLite OLS + SmartUX + vnSocial)
    - Interactive 3-scenario switcher (Thận trọng / Cơ sở / Tích cực)
@@ -258,7 +258,7 @@
               </div>
               <div>
                 <div class="fw-bold d-flex align-items-center flex-wrap gap-2" style="font-size:0.98rem;">
-                  <span>AI Quét Dashboard &amp; Dự Báo Kinh Doanh — ${esc(d.scope_title)}</span>
+                  <span>AI Quét Dashboard &amp; Dự Báo Kinh Doanh - ${esc(d.scope_title)}</span>
                   <span class="badge rounded-pill" style="background:${healthColor};font-size:0.72rem;">Sức khỏe: ${d.health_score}/100</span>
                 </div>
                 <div style="font-size:0.74rem;color:#cbd5e1;">
@@ -336,7 +336,7 @@
               <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
                 <div>
                   <h6 class="fw-bold mb-0"><i class="bi bi-graph-up-arrow me-2" style="color:#922724;"></i>Biểu Đồ Chuỗi Thực Tế (6 Tháng) &amp; Dự Báo AI (3 Tháng Tới)</h6>
-                  <small class="text-muted">Đường liền: Số liệu thực tế SQLite • Đường nét đứt: Dự báo AI kịch bản <strong>${esc(scLabelMap[this.activeScenario])}</strong> (kèm dải Thận trọng – Tích cực)</small>
+                  <small class="text-muted">Đường liền: Số liệu thực tế SQLite • Đường nét đứt: Dự báo AI kịch bản <strong>${esc(scLabelMap[this.activeScenario])}</strong> (kèm dải Thận trọng - Tích cực)</small>
                 </div>
                 <span class="badge rounded-pill bg-light text-dark border" style="font-size:0.72rem;">Giá trị đơn TB (AOV): ${fmtVnd(d.avg_order_value)}</span>
               </div>
@@ -392,7 +392,7 @@
       box.querySelector('#aiForecastSpeakBtn')?.addEventListener('click', () => this.speakSummary());
       box.querySelector('#aiForecastRescanBtn')?.addEventListener('click', () => this.scan({ scope, localityId, containerId: this.mountId }));
       box.querySelector('#aiForecastCopyBtn')?.addEventListener('click', async () => {
-        const txt = `${d.scope_title} — Dự báo AI (${scLabelMap[this.activeScenario]})\n` +
+        const txt = `${d.scope_title} - Dự báo AI (${scLabelMap[this.activeScenario]})\n` +
           `• Sức khỏe hệ sinh thái: ${d.health_score}/100 | Tăng trưởng: ${growthSign}${d.growth_pct}%\n` +
           `• 30 ngày tới: ${fmtNum(sc.visits_30d)} truy cập | ${fmtNum(sc.orders_30d)} đơn | ${fmtVnd(sc.revenue_30d)}\n` +
           `• Quý tới (90 ngày): ${fmtNum(sc.visits_90d)} truy cập | ${fmtNum(sc.orders_90d)} đơn | ${fmtVnd(sc.revenue_90d)}\n` +
@@ -510,7 +510,7 @@
       }
       payload.tables = [
         {
-          title: `Dự báo Kinh doanh AI 30–90 ngày (${d.scope_title} • Sức khỏe ${d.health_score}/100)`,
+          title: `Dự báo Kinh doanh AI 30-90 ngày (${d.scope_title} • Sức khỏe ${d.health_score}/100)`,
           columns: ['Kịch bản', 'Truy cập 30 ngày', 'Đơn hàng 30 ngày', 'Doanh thu 30 ngày', 'Doanh thu Quý (90 ngày)'],
           rows: [
             ['Thận trọng (-12%)', fmtNum(d.scenarios.conservative.visits_30d), fmtNum(d.scenarios.conservative.orders_30d), fmtVnd(d.scenarios.conservative.revenue_30d), fmtVnd(d.scenarios.conservative.revenue_90d)],

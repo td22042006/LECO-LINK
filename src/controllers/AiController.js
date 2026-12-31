@@ -4,7 +4,7 @@ const AiController = {
   status: (_req, res) => {
     res.json({
       success: true,
-      ecosystem: 'VNPT AI Hackathon — LECO-LINK TP.HCM',
+      ecosystem: 'VNPT AI Hackathon - LECO-LINK TP.HCM',
       governance: 'AI chỉ hỗ trợ trích xuất, đối chiếu và cảnh báo; cán bộ địa phương luôn ra quyết định cuối cùng.',
       apis: VnptAiService.getIntegrationStatus()
     });

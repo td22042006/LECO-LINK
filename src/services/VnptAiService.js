@@ -56,7 +56,7 @@ function getIntegrationStatus() {
       status: 'live',
       configured: true,
       env_vars: [],
-      purpose: 'Đối chiếu quy tắc OCOP (36 tháng, hạng sao), chấm điểm rủi ro 0–100 & băm SHA-256 hồ sơ',
+      purpose: 'Đối chiếu quy tắc OCOP (36 tháng, hạng sao), chấm điểm rủi ro 0-100 & băm SHA-256 hồ sơ',
       step: 'Bước 3 & 4 (Chạy nội bộ)'
     }
   };
@@ -154,7 +154,7 @@ Nguyên tắc bắt buộc:
       mode: 'fallback',
       provider: 'LECO-LINK AI (VNPT SmartVoice LIVE)',
       reply: 'Bạn chỉ cần bấm nút **AI Voice điền hồ sơ** ngay phía trên nút Chatbot ở góc dưới bên phải trang Đăng ký kinh doanh! Trợ lý sẽ hỏi từng mục (Họ tên, Ngày sinh, CCCD, SĐT...), bạn đọc xong hệ thống **tự điền vào ô và đọc lại ngay để xác nhận** ("Đúng" sang mục tiếp, "Sai" đọc lại). Sau cùng hệ thống tô viền xanh toàn bộ và nhắc bạn kiểm tra xác nhận lần cuối.',
-      citations: ['Quy trình nhập hồ sơ giọng nói VNPT SmartVoice — Đề xuất LECO-LINK Mục 4.3'],
+      citations: ['Quy trình nhập hồ sơ giọng nói VNPT SmartVoice - Đề xuất LECO-LINK Mục 4.3'],
       suggestedActions: [{ label: 'Bật AI Voice ngay', action: 'start_voice' }]
     };
   }
@@ -190,12 +190,12 @@ Nguyên tắc bắt buộc:
     });
     const list = matched.length ? matched : products;
     const fmt = (n) => new Intl.NumberFormat('vi-VN').format(Number(n) || 0) + 'đ';
-    const lines = list.map((p) => `• **${p.name}** (${p.stars}★ — ${p.origin}): **${fmt(p.price)}** / ${p.unit || 'Sản phẩm'}`).join('\n');
+    const lines = list.map((p) => `• **${p.name}** (${p.stars}★ - ${p.origin}): **${fmt(p.price)}** / ${p.unit || 'Sản phẩm'}`).join('\n');
     return {
       mode: 'fallback',
       provider: 'LECO-LINK Danh mục OCOP trực tiếp',
       reply: `Các sản phẩm OCOP tiêu biểu tại TP.HCM hiện đang mở bán trên LECO-LINK:\n${lines}\n\nBạn đăng nhập tài khoản để **Thêm vào giỏ hàng** và đặt giao tận nơi (miễn phí vận chuyển cho đơn từ 500.000đ).`,
-      citations: ['Cơ sở dữ liệu sản phẩm OCOP TP.HCM — LECO-LINK'],
+      citations: ['Cơ sở dữ liệu sản phẩm OCOP TP.HCM - LECO-LINK'],
       suggestedActions: [{ label: 'Xem toàn bộ Sản phẩm OCOP', href: '/ocop' }]
     };
   }
@@ -207,7 +207,7 @@ Nguyên tắc bắt buộc:
       mode: 'fallback',
       provider: 'LECO-LINK Hệ sinh thái Địa phương',
       reply: `LECO-LINK kết nối các cụm du lịch bản địa & đặc sản OCOP tiêu biểu của TP.HCM:\n${locList}\n\nBạn có thể tạo **Hành trình AI cá nhân hóa** theo ngân sách và số ngày, hoặc ghé từng Microsite địa phương để check-in hộ chiếu QR!`,
-      citations: ['Danh sách Địa phương trọng điểm — LECO-LINK TP.HCM'],
+      citations: ['Danh sách Địa phương trọng điểm - LECO-LINK TP.HCM'],
       suggestedActions: [
         { label: 'Thiết kế Hành trình AI', href: '/hanh-trinh' },
         { label: 'Khám phá Địa phương', href: '/dia-phuong' }
@@ -222,7 +222,7 @@ Nguyên tắc bắt buộc:
       mode: 'fallback',
       provider: 'LECO-LINK AI Gateway',
       reply: `Hệ thống đã tích hợp sẵn **7 mô-đun theo Đề xuất VNPT AI Hackathon**: VNPT eKYC, VNPT SmartReader (OCR), VNPT SmartVoice (STT/TTS), VNPT SmartBot (RAG), VNPT vnSocial, VNPT LLM và Rule Engine chấm rủi ro nội bộ (${liveCount}/7 đang hoạt động LIVE). Chỉ cần dán API key vào file \`.env\` là chuyển sang chế độ LIVE ngay lập tức.`,
-      citations: ['Kiến trúc AI plug-and-play — src/services/VnptAiService.js'],
+      citations: ['Kiến trúc AI plug-and-play - src/services/VnptAiService.js'],
       suggestedActions: []
     };
   }
@@ -230,7 +230,7 @@ Nguyên tắc bắt buộc:
   return {
     mode: 'fallback',
     provider: 'LECO-LINK AI SmartBot',
-    reply: 'Xin chào! Tôi là **Trợ lý AI LECO-LINK** (tích hợp sẵn cổng VNPT SmartBot + SmartVoice). Tôi có thể giúp bạn:\n• Tra cứu **quy định OCOP 36 tháng** & giấy tờ cần chuẩn bị\n• Tìm **sản phẩm OCOP 4–5 sao** & giá bán tại TP.HCM\n• Bật **Voice AI** để hỏi từng trường và tự điền hồ sơ giúp bạn\n\nNếu cần cán bộ địa phương thẩm định trực tiếp, bạn có thể bấm nút **Hỗ trợ 24/7** ngay bên dưới.',
+    reply: 'Xin chào! Tôi là **Trợ lý AI LECO-LINK** (tích hợp sẵn cổng VNPT SmartBot + SmartVoice). Tôi có thể giúp bạn:\n• Tra cứu **quy định OCOP 36 tháng** & giấy tờ cần chuẩn bị\n• Tìm **sản phẩm OCOP 4-5 sao** & giá bán tại TP.HCM\n• Bật **Voice AI** để hỏi từng trường và tự điền hồ sơ giúp bạn\n\nNếu cần cán bộ địa phương thẩm định trực tiếp, bạn có thể bấm nút **Hỗ trợ 24/7** ngay bên dưới.',
     citations: ['LECO-LINK TP.HCM Knowledge Hub'],
     suggestedActions: [
       { label: 'Bật Voice AI điền hồ sơ', action: 'start_voice' },
@@ -442,7 +442,7 @@ function parseOcopTextLines(lines, localityName = '') {
       if (skipLineRegex && skipLineRegex.test(cleanLines[i])) continue;
       const m = cleanLines[i].match(regex);
       if (m) {
-        const inline = (m[1] || '').trim().replace(/^[:;\-–.\s]+/, '').trim();
+        const inline = (m[1] || '').trim().replace(/^[:;\-\u2013.\s]+/, '').trim();
         if (inline.length >= 2) return inline;
         if (cleanLines[i + 1] && !(skipLineRegex && skipLineRegex.test(cleanLines[i + 1]))) return cleanLines[i + 1].trim();
       }
@@ -450,30 +450,30 @@ function parseOcopTextLines(lines, localityName = '') {
     return '';
   };
 
-  let shopName = findAfterLabel(/(?:chủ\s*thể(?:\s*sản\s*xuất|\s*ocop)?|đơn\s*vị(?:\s*sản\s*xuất)?|cơ\s*sở(?:\s*sản\s*xuất)?|tên\s*(?:doanh\s*nghiệp|hộ\s*kinh\s*doanh|hợp\s*tác\s*xã|gian\s*hàng))\s*[:\-–]?\s*(.*)$/i);
+  let shopName = findAfterLabel(/(?:chủ\s*thể(?:\s*sản\s*xuất|\s*ocop)?|đơn\s*vị(?:\s*sản\s*xuất)?|cơ\s*sở(?:\s*sản\s*xuất)?|tên\s*(?:doanh\s*nghiệp|hộ\s*kinh\s*doanh|hợp\s*tác\s*xã|gian\s*hàng))\s*[:\-\u2013]?\s*(.*)$/i);
   if (!shopName) {
     const orgLine = cleanLines.find((l) => /^(hợp\s*tác\s*xã|htx|công\s*ty|hộ\s*kinh\s*doanh|cơ\s*sở|doanh\s*nghiệp)/i.test(l));
     if (orgLine) shopName = orgLine;
   }
 
-  let productName = findAfterLabel(/tên\s*sản\s*phẩm\s*[:\-–]?\s*(.*)$/i)
-    || findAfterLabel(/sản\s*phẩm\s*[:\-–]\s*(.*)$/i, /giấy\s*chứng\s*nhận/i);
+  let productName = findAfterLabel(/tên\s*sản\s*phẩm\s*[:\-\u2013]?\s*(.*)$/i)
+    || findAfterLabel(/sản\s*phẩm\s*[:\-\u2013]\s*(.*)$/i, /giấy\s*chứng\s*nhận/i);
   if (!shopName && productName) shopName = `Cơ sở OCOP ${productName}`;
 
-  let shopAddress = findAfterLabel(/(?:địa\s*chỉ(?:\s*trụ\s*sở|\s*cơ\s*sở|\s*sản\s*xuất)?|trụ\s*sở)\s*[:\-–]?\s*(.*)$/i);
+  let shopAddress = findAfterLabel(/(?:địa\s*chỉ(?:\s*trụ\s*sở|\s*cơ\s*sở|\s*sản\s*xuất)?|trụ\s*sở)\s*[:\-\u2013]?\s*(.*)$/i);
   if (!shopAddress) {
     const addrLine = cleanLines.find((l) => /(phường|xã|quận|huyện|tp\.?\s*hcm|thành\s*phố\s*hồ\s*chí\s*minh|đường|ấp)/i.test(l) && !/ủy\s*ban\s*nhân\s*dân/i.test(l));
     if (addrLine) shopAddress = addrLine;
   }
 
   let decisionNo = '';
-  const decMatch = fullText.match(/(?:số\s*(?:quyết\s*định|qđ|chứng\s*nhận)?|quyết\s*định\s*số)\s*[:\-–]?\s*([0-9A-Za-zÀ-ỹ/\-_.]{3,40})/i)
+  const decMatch = fullText.match(/(?:số\s*(?:quyết\s*định|qđ|chứng\s*nhận)?|quyết\s*định\s*số)\s*[:\-\u2013]?\s*([0-9A-Za-zÀ-ỹ/\-_.]{3,40})/i)
     || fullText.match(/\b(\d{1,6}\/[A-ZĐ]{2,6}(?:-[A-ZĐ0-9]{2,10})?)\b/i);
   if (decMatch) decisionNo = decMatch[1].trim();
 
   let stars = 0;
   const starMatch = fullText.match(/([345])\s*(?:sao|★|\*)/i)
-    || fullText.match(/hạng\s*(?:sản\s*phẩm)?\s*[:\-–]?\s*([345])\b/i);
+    || fullText.match(/hạng\s*(?:sản\s*phẩm)?\s*[:\-\u2013]?\s*([345])\b/i);
   if (starMatch) stars = parseInt(starMatch[1], 10);
 
   // Parse both numeric dates (dd/mm/yyyy) AND Vietnamese written dates ("ngày 10 tháng 8 năm 2021" or OCR-split "ày 10 tháng 8\nn 2021")
@@ -532,7 +532,7 @@ function parseOcopTextLines(lines, localityName = '') {
   if (stars) descParts.push(`Xếp hạng đạt chuẩn: OCOP ${stars} sao`);
   if (decisionNo) descParts.push(`Số Quyết định công nhận: ${decisionNo}`);
   if (issueDate) {
-    descParts.push(`Ngày cấp: ${issueDate}${expiryDate ? ` — Hiệu lực 36 tháng đến ${expiryDate}` : ' (Hiệu lực 36 tháng theo QĐ 26/2026/QĐ-TTg)'}`);
+    descParts.push(`Ngày cấp: ${issueDate}${expiryDate ? ` - Hiệu lực 36 tháng đến ${expiryDate}` : ' (Hiệu lực 36 tháng theo QĐ 26/2026/QĐ-TTg)'}`);
   }
   const cleanLoc = String(localityName || 'TP. Hồ Chí Minh').split(/\s[\u2014-]\s|\u2014/)[0].trim();
   const shopDesc = descParts.length
@@ -629,9 +629,9 @@ async function smartReaderOcr({ docType, imageUrl, localityName, fileName }) {
               needs_human_review: needsReview,
               extracted,
               note: lines.length === 0
-                ? 'VNPT SmartReader đã nhận ảnh nhưng không đọc thấy chữ rõ nét — vui lòng tải ảnh rõ chữ hơn hoặc kiểm tra lại.'
+                ? 'VNPT SmartReader đã nhận ảnh nhưng không đọc thấy chữ rõ nét - vui lòng tải ảnh rõ chữ hơn hoặc kiểm tra lại.'
                 : (needsReview
-                  ? `VNPT SmartReader đọc được ${lines.length} dòng nhưng độ tin cậy dưới 80% — vui lòng kiểm tra lại từng ô Mục 2.`
+                  ? `VNPT SmartReader đọc được ${lines.length} dòng nhưng độ tin cậy dưới 80% - vui lòng kiểm tra lại từng ô Mục 2.`
                   : `VNPT SmartReader đã đọc trực tiếp ${lines.length} dòng văn bản từ ảnh (độ tin cậy ${Math.round(avgConf * 100)}%) và tự động điền Mục 2! Vui lòng rà soát lại trước khi gửi.`)
             };
           }
@@ -669,7 +669,7 @@ async function smartReaderOcr({ docType, imageUrl, localityName, fileName }) {
     confidence: 0.78,
     needs_human_review: true,
     extracted,
-    note: `Không kết nối được VNPT SmartReader nên hệ thống điền mẫu tạm từ ${label} (độ tin cậy 78% < 80% — vui lòng kiểm tra/chỉnh sửa trực tiếp).`
+    note: `Không kết nối được VNPT SmartReader nên hệ thống điền mẫu tạm từ ${label} (độ tin cậy 78% < 80% - vui lòng kiểm tra/chỉnh sửa trực tiếp).`
   };
 }
 
@@ -695,16 +695,16 @@ async function ekycVerify({ frontImageUrl, backImageUrl, selfieImageUrl, idCard 
   const formatOk = /^\d{9,12}$/.test(String(idCard || '').trim());
   return {
     mode: 'fallback',
-    provider: 'VNPT eKYC (Đã nạp Token ID/Key — Chờ Access Token)',
+    provider: 'VNPT eKYC (Đã nạp Token ID/Key - Chờ Access Token)',
     verified: false,
     format_valid: formatOk,
     note: formatOk
-      ? 'Định dạng số CCCD hợp lệ (9–12 số). Dán VNPT_AI_ACCESS_TOKEN vào .env để bật VNPT eKYC LIVE.'
-      : 'Số CCCD chưa đúng 9–12 chữ số. Cần kiểm tra lại hoặc xác thực qua VNPT eKYC.'
+      ? 'Định dạng số CCCD hợp lệ (9-12 số). Dán VNPT_AI_ACCESS_TOKEN vào .env để bật VNPT eKYC LIVE.'
+      : 'Số CCCD chưa đúng 9-12 chữ số. Cần kiểm tra lại hoặc xác thực qua VNPT eKYC.'
   };
 }
 
-// ─── 5. VNPT vnSocial (Early-warning trend signals — reference only) ───
+// ─── 5. VNPT vnSocial (Early-warning trend signals - reference only) ───
 async function vnSocialSignals({ keyword }) {
   const ai = config.vnptAi || {};
   const kw = String(keyword || 'OCOP TP.HCM').trim();
@@ -760,7 +760,7 @@ function evaluateDossierRisk(dossier = {}) {
   }
   if (!dossier.id_card || !/^\d{9,12}$/.test(String(dossier.id_card).trim())) {
     score += 15;
-    flags.push('Số CCCD/CMND chủ hộ chưa đầy đủ hoặc chưa đúng 9–12 chữ số (+15 điểm).');
+    flags.push('Số CCCD/CMND chủ hộ chưa đầy đủ hoặc chưa đúng 9-12 chữ số (+15 điểm).');
   }
   if (!dossier.shop_address || String(dossier.shop_address).trim().length < 6) {
     score += 15;
@@ -783,7 +783,7 @@ function evaluateDossierRisk(dossier = {}) {
   if (dossier.declared_stars && dossier.cert_stars && Number(dossier.declared_stars) !== Number(dossier.cert_stars)) {
     forceHigh = true;
     score = Math.max(score, 65);
-    flags.push(`Sai lệch hạng sao OCOP (khai báo ${dossier.declared_stars}★ nhưng giấy chứng nhận là ${dossier.cert_stars}★) — xếp Rủi ro Cao.`);
+    flags.push(`Sai lệch hạng sao OCOP (khai báo ${dossier.declared_stars}★ nhưng giấy chứng nhận là ${dossier.cert_stars}★) - xếp Rủi ro Cao.`);
   }
   if (dossier.info_mismatch) {
     score += 35;
@@ -1038,7 +1038,7 @@ async function analyzeDashboardForecast({ scope = 'city', localityId = '' } = {}
   // SmartUX Conversion Funnel & Order/Revenue Projection
   const checkinConvPct = totalVisits > 0 ? Number(Math.min(95, (totalCheckins / totalVisits) * 100).toFixed(1)) : 18.5;
   const observedOrderConv = totalVisits > 0 && totalOrders > 0 ? (totalOrders / totalVisits) : 0;
-  // Blend actual observed conversion with benchmark OCOP e-commerce conversion (3.2%–5.5% when catalog expands)
+  // Blend actual observed conversion with benchmark OCOP e-commerce conversion (3.2%-5.5% when catalog expands)
   const effectiveOrderRate = observedOrderConv > 0.012 ? Math.min(0.18, observedOrderConv * 1.15) : Math.min(0.065, 0.028 + Math.min(0.03, totalShops * 0.0012));
 
   const monthlyOrdersBase = visitModel.forecast.map((v) => Math.max(2, Math.round(v * effectiveOrderRate)));
@@ -1073,7 +1073,7 @@ async function analyzeDashboardForecast({ scope = 'city', localityId = '' } = {}
   // Pull vnSocial early-warning signals (live if configured, advisory fallback otherwise)
   const social = await vnSocialSignals({ keyword: `OCOP ${scopeTitle}` });
 
-  // Compute Ecosystem Health Score (0–100)
+  // Compute Ecosystem Health Score (0-100)
   let healthScore = 76;
   if (visitModel.growthPct > 5) healthScore += 7;
   if (avgRating >= 4.5) healthScore += 6;
@@ -1089,7 +1089,7 @@ async function analyzeDashboardForecast({ scope = 'city', localityId = '' } = {}
     recommendations.push({
       priority: 'ƯU TIÊN CAO',
       title: `Phê duyệt ngay ${pendingMerchants} hồ sơ Chủ bán hàng đang chờ`,
-      detail: `Mở khóa thêm gian hàng OCOP mới giúp tăng ngay ~15–25% độ phủ danh mục và chuyển đổi đơn hàng tại ${scopeTitle}.`,
+      detail: `Mở khóa thêm gian hàng OCOP mới giúp tăng ngay ~15-25% độ phủ danh mục và chuyển đổi đơn hàng tại ${scopeTitle}.`,
       impact: `+${fmtVnd(Math.round(scenarios.base.revenue_30d * 0.22))}/tháng`,
       href: isLocality ? `/dia-phuong/${localityId}/admin/merchants` : '/admin/localities'
     });
@@ -1106,7 +1106,7 @@ async function analyzeDashboardForecast({ scope = 'city', localityId = '' } = {}
   recommendations.push({
     priority: 'TỐI ƯU DOANH THU',
     title: `Đẩy gói Combo Quà tặng OCOP giá trị trung bình ${fmtVnd(Math.round(avgOrderValue * 1.35))}`,
-    detail: `Giá trị đơn trung bình ước tính hiện đạt ${fmtVnd(avgOrderValue)}. Tạo gói combo từ 500.000đ (miễn phí vận chuyển) giúp tăng giá trị giỏ hàng thêm 25–35%.`,
+    detail: `Giá trị đơn trung bình ước tính hiện đạt ${fmtVnd(avgOrderValue)}. Tạo gói combo từ 500.000đ (miễn phí vận chuyển) giúp tăng giá trị giỏ hàng thêm 25-35%.`,
     impact: `+${fmtVnd(Math.round(scenarios.base.revenue_90d * 0.25))}/quý`,
     href: isLocality ? `/dia-phuong/${localityId}/admin/shops` : '/admin/ocop'
   });

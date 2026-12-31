@@ -269,11 +269,11 @@
 </head>
 <body>
   <div class="print-toolbar">
-    <span><strong>Xem trước Báo cáo PDF</strong> — Chọn "Lưu dưới dạng PDF / Save as PDF" trong hộp thoại in.</span>
+    <span><strong>Xem trước Báo cáo PDF</strong> - Chọn "Lưu dưới dạng PDF / Save as PDF" trong hộp thoại in.</span>
     <button class="print-btn" onclick="window.print()">In / Lưu PDF ngay</button>
   </div>
   <div class="header">
-    <div class="brand">LECO-LINK TP.HCM — HỆ SINH THÁI DU LỊCH &amp; OCOP</div>
+    <div class="brand">LECO-LINK TP.HCM - HỆ SINH THÁI DU LỊCH &amp; OCOP</div>
     <h1>${escHtml(title)}</h1>
     <div class="meta">${escHtml(subtitle)} • Ngày xuất: ${escHtml(nowStr)} • Người xuất: ${escHtml(payload.author || 'Quản trị viên')}</div>
   </div>
@@ -293,7 +293,7 @@
     printWin.document.open();
     printWin.document.write(html);
     printWin.document.close();
-    notifyExport('Đã mở bản xem trước PDF — chọn Lưu dưới dạng PDF để tải về!', 'success');
+    notifyExport('Đã mở bản xem trước PDF - chọn Lưu dưới dạng PDF để tải về!', 'success');
   }
 
   window.LecoDashboardExport = {

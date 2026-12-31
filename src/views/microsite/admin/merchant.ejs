@@ -199,7 +199,7 @@
             </h6>
             <span id="section2StatusPill" class="badge rounded-pill px-3 py-1.5 <%= lockSection2 ? 'bg-dark text-warning' : 'bg-success bg-opacity-10 text-success border border-success border-opacity-25' %>" style="font-size:0.72rem;">
               <i class="bi <%= lockSection2 ? 'bi-lock-fill' : 'bi-cpu-fill' %> me-1"></i>
-              <%= lockSection2 ? 'Đang khóa — Tải ảnh Giấy CN OCOP bên dưới để AI tự điền' : 'Đã mở khóa — Có thể chỉnh sửa hoặc quét lại bằng VNPT SmartReader' %>
+              <%= lockSection2 ? 'Đang khóa - Tải ảnh Giấy CN OCOP bên dưới để AI tự điền' : 'Đã mở khóa - Có thể chỉnh sửa hoặc quét lại bằng VNPT SmartReader' %>
             </span>
           </div>
 
@@ -211,7 +211,7 @@
               <div class="d-flex align-items-center gap-2">
                 <i class="bi bi-lock-fill text-warning fs-5"></i>
                 <div>
-                  <strong>Mục 2 đang bị khóa — Không cần tự nhập tay!</strong>
+                  <strong>Mục 2 đang bị khóa - Không cần tự nhập tay!</strong>
                   <div style="color:#cbd5e1;font-size:0.76rem;">Kéo xuống <strong>Mục 3</strong> tải <strong>Ảnh Giấy chứng nhận sản phẩm OCOP</strong>, AI <strong>VNPT SmartReader</strong> sẽ tự đọc và điền vào các ô bên dưới.</div>
                 </div>
               </div>
@@ -294,7 +294,7 @@
           <div id="ocopCertUploadCard" class="upload-drop mb-3" style="border-color:#f59e0b;background:#fffdf5;">
             <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
               <label class="form-label small fw-bold mb-0">
-                <i class="bi bi-award-fill text-warning me-1"></i>Ảnh Giấy chứng nhận sản phẩm OCOP (3–5 sao)
+                <i class="bi bi-award-fill text-warning me-1"></i>Ảnh Giấy chứng nhận sản phẩm OCOP (3-5 sao)
                 <span class="badge bg-dark text-warning rounded-pill ms-1" style="font-size:0.68rem;">Tải ảnh lên → AI tự điền Mục 2</span>
               </label>
               <span class="size-hint" style="background:#fef3c7;border-color:#fde68a;color:#92400e;"><i class="bi bi-shield-check"></i> VNPT SmartReader tự đọc &amp; mở khóa Mục 2</span>
@@ -471,7 +471,7 @@
             const payload = {
               filename: 'bao-cao-gian-hang',
               title: `BÁO CÁO GIAN HÀNG - ${shopName.toUpperCase()}`,
-              subtitle: `Kênh Chủ Bán Hàng tại ${locName} — LECO-LINK TP.HCM`,
+              subtitle: `Kênh Chủ Bán Hàng tại ${locName} - LECO-LINK TP.HCM`,
               author: shopName,
               chartIds: [{ id: 'merchantProductChart', title: 'Biểu đồ Giá bán Sản phẩm' }],
               kpis: [
@@ -866,7 +866,7 @@
           ext.expiry_date ? `Hiệu lực 36 tháng đến: <strong>${ext.expiry_date}</strong>` : ''
         ].filter(Boolean).join(' · ');
         const expiredWarn = ext.is_expired_36m
-          ? `<div class="mt-1 p-2 rounded-3 bg-danger bg-opacity-10 border border-danger text-danger fw-bold"><i class="bi bi-exclamation-triangle-fill me-1"></i>Cảnh báo Rule Engine (QĐ 26/2026/QĐ-TTg): Giấy chứng nhận OCOP này đã quá thời hạn 36 tháng (hết hạn ${ext.expiry_date || ''}) — Admin địa phương sẽ đánh dấu Rủi ro Cao nếu không bổ sung quyết định gia hạn!</div>`
+          ? `<div class="mt-1 p-2 rounded-3 bg-danger bg-opacity-10 border border-danger text-danger fw-bold"><i class="bi bi-exclamation-triangle-fill me-1"></i>Cảnh báo Rule Engine (QĐ 26/2026/QĐ-TTg): Giấy chứng nhận OCOP này đã quá thời hạn 36 tháng (hết hạn ${ext.expiry_date || ''}) - Admin địa phương sẽ đánh dấu Rủi ro Cao nếu không bổ sung quyết định gia hạn!</div>`
           : '';
 
         const alertHtml = `

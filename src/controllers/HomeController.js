@@ -407,7 +407,7 @@ Sitemap: ${origin}/sitemap.xml
         success: true,
         orderId: order.id,
         totalAmount: order.total_amount,
-        message: `Đặt hàng thành công! Mã đơn #${order.id.slice(0, 8).toUpperCase()} — LECO-LINK sẽ liên hệ xác nhận sớm nhất.`
+        message: `Đặt hàng thành công! Mã đơn #${order.id.slice(0, 8).toUpperCase()} - LECO-LINK sẽ liên hệ xác nhận sớm nhất.`
       });
     } catch (err) {
       return res.status(500).json({ success: false, message: 'Lỗi tạo đơn hàng OCOP: ' + err.message });

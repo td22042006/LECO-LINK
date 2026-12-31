@@ -1,8 +1,8 @@
 /* ============================================================
-   ITINERARY.CSS — LECO-LINK AI Journey Planner (/hanh-trinh)
+   ITINERARY.CSS - LECO-LINK AI Journey Planner (/hanh-trinh)
    Inspired by LECO-LINK Official Video: Warm Crimson Sunset Clouds
    + Frosted Maroon Prompt Bar + Verified Map + OCOP + Smart Budget
-   Typography: Archivo (Bold titles 700–800, Regular details 400)
+   Typography: Archivo (Bold titles 700-800, Regular details 400)
    ============================================================ */
 
 .ai-planner-page {
@@ -1240,7 +1240,7 @@
   color: #ffffff;
 }
 
-/* 3D. SMART BUDGET BAND (Deep Solid Navy — Reference Video 00:28)
+/* 3D. SMART BUDGET BAND (Deep Solid Navy - Reference Video 00:28)
    ------------------------------------------------------------ */
 .ai-budget-band {
   background: linear-gradient(180deg, #102552 0%, #16336e 100%);

@@ -856,12 +856,12 @@ function normalizeShortDashesInDb() {
   const clean = (sql) => {
     try { db.exec(sql); } catch (_) {}
   };
-  clean(`UPDATE settings SET key_value = REPLACE(REPLACE(key_value, '—', '-'), '–', '-') WHERE key_value LIKE '%—%' OR key_value LIKE '%–%'`);
-  clean(`UPDATE ocop_products SET name = REPLACE(REPLACE(name, '—', '-'), '–', '-'), origin = REPLACE(REPLACE(origin, '—', '-'), '–', '-'), badge = REPLACE(REPLACE(badge, '—', '-'), '–', '-'), description = REPLACE(REPLACE(description, '—', '-'), '–', '-'), highlights_json = REPLACE(REPLACE(highlights_json, '—', '-'), '–', '-')`);
-  clean(`UPDATE localities SET name = REPLACE(REPLACE(name, '—', '-'), '–', '-'), area = REPLACE(REPLACE(area, '—', '-'), '–', '-'), duration = REPLACE(REPLACE(duration, '—', '-'), '–', '-'), description = REPLACE(REPLACE(description, '—', '-'), '–', '-'), story = REPLACE(REPLACE(story, '—', '-'), '–', '-'), open_hours = REPLACE(REPLACE(open_hours, '—', '-'), '–', '-'), cost = REPLACE(REPLACE(cost, '—', '-'), '–', '-'), best_time = REPLACE(REPLACE(best_time, '—', '-'), '–', '-'), checkin_tip = REPLACE(REPLACE(checkin_tip, '—', '-'), '–', '-'), pin_title = REPLACE(REPLACE(pin_title, '—', '-'), '–', '-'), pin_desc = REPLACE(REPLACE(pin_desc, '—', '-'), '–', '-')`);
-  clean(`UPDATE news_articles SET title = REPLACE(REPLACE(title, '—', '-'), '–', '-'), excerpt = REPLACE(REPLACE(excerpt, '—', '-'), '–', '-'), content = REPLACE(REPLACE(content, '—', '-'), '–', '-')`);
-  clean(`UPDATE reviews SET text = REPLACE(REPLACE(text, '—', '-'), '–', '-'), city = REPLACE(REPLACE(city, '—', '-'), '–', '-')`);
-  clean(`UPDATE partners SET name = REPLACE(REPLACE(name, '—', '-'), '–', '-'), description = REPLACE(REPLACE(description, '—', '-'), '–', '-')`);
+  clean(`UPDATE settings SET key_value = REPLACE(REPLACE(key_value, '-', '-'), '-', '-') WHERE key_value LIKE '%-%' OR key_value LIKE '%-%'`);
+  clean(`UPDATE ocop_products SET name = REPLACE(REPLACE(name, '-', '-'), '-', '-'), origin = REPLACE(REPLACE(origin, '-', '-'), '-', '-'), badge = REPLACE(REPLACE(badge, '-', '-'), '-', '-'), description = REPLACE(REPLACE(description, '-', '-'), '-', '-'), highlights_json = REPLACE(REPLACE(highlights_json, '-', '-'), '-', '-')`);
+  clean(`UPDATE localities SET name = REPLACE(REPLACE(name, '-', '-'), '-', '-'), area = REPLACE(REPLACE(area, '-', '-'), '-', '-'), duration = REPLACE(REPLACE(duration, '-', '-'), '-', '-'), description = REPLACE(REPLACE(description, '-', '-'), '-', '-'), story = REPLACE(REPLACE(story, '-', '-'), '-', '-'), open_hours = REPLACE(REPLACE(open_hours, '-', '-'), '-', '-'), cost = REPLACE(REPLACE(cost, '-', '-'), '-', '-'), best_time = REPLACE(REPLACE(best_time, '-', '-'), '-', '-'), checkin_tip = REPLACE(REPLACE(checkin_tip, '-', '-'), '-', '-'), pin_title = REPLACE(REPLACE(pin_title, '-', '-'), '-', '-'), pin_desc = REPLACE(REPLACE(pin_desc, '-', '-'), '-', '-')`);
+  clean(`UPDATE news_articles SET title = REPLACE(REPLACE(title, '-', '-'), '-', '-'), excerpt = REPLACE(REPLACE(excerpt, '-', '-'), '-', '-'), content = REPLACE(REPLACE(content, '-', '-'), '-', '-')`);
+  clean(`UPDATE reviews SET text = REPLACE(REPLACE(text, '-', '-'), '-', '-'), city = REPLACE(REPLACE(city, '-', '-'), '-', '-')`);
+  clean(`UPDATE partners SET name = REPLACE(REPLACE(name, '-', '-'), '-', '-'), description = REPLACE(REPLACE(description, '-', '-'), '-', '-')`);
 }
 
 function normalizeAdministrativeUnitsInDb() {

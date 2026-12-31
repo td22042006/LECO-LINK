@@ -1,5 +1,5 @@
 /* ============================================================
-   RESPONSIVE-DESKTOP-MIRROR.CSS — LECO-LINK TP.HCM
+   RESPONSIVE-DESKTOP-MIRROR.CSS - LECO-LINK TP.HCM
    Desktop-Proportional Layout for Mobile & iPad + PWA Polish
    - ONLY Navbar collapses into a sleek 3-bar Sidebar Drawer (≡)
    - ALL content sections preserve desktop multi-column structure
@@ -144,7 +144,7 @@ html, body {
 }
 
 /* ============================================================
-   2. IPAD & TABLET (681px – 1180px): 100% DESKTOP MIRROR
+   2. IPAD & TABLET (681px - 1180px): 100% DESKTOP MIRROR
    ============================================================ */
 @media (max-width: 1180px) {
   .yc-container,
@@ -1177,7 +1177,7 @@ html, body {
 }
 
 /* ============================================================
-   5. MICROSITES (/dia-phuong/:slug/) — DESKTOP PROPORTIONS + ARCHIVO
+   5. MICROSITES (/dia-phuong/:slug/) - DESKTOP PROPORTIONS + ARCHIVO
    ============================================================ */
 .ms-body,
 body[data-microsite] {

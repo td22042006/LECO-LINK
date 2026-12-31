@@ -1,5 +1,5 @@
 /* ============================================================================
-   LECO-LINK TP.HCM — Merchant Registration AI Assistant Dock (v8)
+   LECO-LINK TP.HCM - Merchant Registration AI Assistant Dock (v8)
    (Chỉ hiển thị tại trang Đăng ký kinh doanh /dia-phuong/:slug/merchant)
    - Nút trên: AI Voice (VNPT SmartVoice TTS + STT LIVE)
        1) Hỏi từng mục tự nhiên bằng giọng VNPT SmartVoice TTS (pre-fetch mượt)
@@ -244,7 +244,7 @@
     return val;
   }
 
-  // Classify YES/NO confirmation safely — ALWAYS check NEGATIVE intent BEFORE POSITIVE!
+  // Classify YES/NO confirmation safely - ALWAYS check NEGATIVE intent BEFORE POSITIVE!
   function classifyConfirmIntent(raw) {
     const clean = stripDiacritics(cleanEdgePunct(raw).toLowerCase());
     if (!clean) return 'unknown';
@@ -265,10 +265,10 @@
       return 'Chưa nhận được giá trị hợp lệ. Mời bạn đọc lại rõ hơn.';
     }
     if (field.voiceType === 'id_card' && !/^\d{9,12}$/.test(normalizedVal)) {
-      return `Đang nghe được "${normalizedVal}" (${normalizedVal.length} chữ số — CCCD chuẩn gồm 9 đến 12 chữ số). Bạn có thể nói "Sai" để đọc lại!`;
+      return `Đang nghe được "${normalizedVal}" (${normalizedVal.length} chữ số - CCCD chuẩn gồm 9 đến 12 chữ số). Bạn có thể nói "Sai" để đọc lại!`;
     }
     if ((field.voiceType === 'phone' || field.voiceType === 'tel') && !/^0\d{8,10}$/.test(normalizedVal)) {
-      return `Đang nghe được "${normalizedVal}" (${normalizedVal.length} chữ số — SĐT VN thường gồm 10 số bắt đầu bằng 0). Bạn có thể nói "Sai" để đọc lại!`;
+      return `Đang nghe được "${normalizedVal}" (${normalizedVal.length} chữ số - SĐT VN thường gồm 10 số bắt đầu bằng 0). Bạn có thể nói "Sai" để đọc lại!`;
     }
     return '';
   }
@@ -645,7 +645,7 @@
           ${SVG_MIC}
           <span>AI Voice điền hồ sơ</span>
         </button>
-        <button type="button" id="lecoAiBotFab" class="leco-dock-fab leco-dock-fab--chat" aria-label="Mở Chatbot Hỗ trợ 24/7" title="Chatbot Hỗ trợ 24/7 — Hỏi đáp quy định OCOP & hồ sơ">
+        <button type="button" id="lecoAiBotFab" class="leco-dock-fab leco-dock-fab--chat" aria-label="Mở Chatbot Hỗ trợ 24/7" title="Chatbot Hỗ trợ 24/7 - Hỏi đáp quy định OCOP & hồ sơ">
           <span class="leco-aibot-dot"></span>
           ${SVG_BOT}
           <span>Hỗ trợ 24/7</span>
@@ -775,7 +775,7 @@
   };
 
   // ═══════════════════════════════════════════════════════════════════════════
-  // PART 2: AI VOICE — PER-FIELD ASK -> VNPT STT -> FILL -> READ-BACK CONFIRM
+  // PART 2: AI VOICE - PER-FIELD ASK -> VNPT STT -> FILL -> READ-BACK CONFIRM
   //         -> NEXT -> FINAL CHECK ALL & CONFIRM
   // ═══════════════════════════════════════════════════════════════════════════
   const VoiceAssistant = {
@@ -1018,7 +1018,7 @@
           <div style="display:flex;align-items:center;gap:10px;">
             <div style="width:36px;height:36px;border-radius:11px;background:rgba(255,255,255,0.18);display:flex;align-items:center;justify-content:center;">${SVG_MIC}</div>
             <div>
-              <div style="font-weight:800;font-size:0.89rem;">AI Voice — Điền Hồ Sơ Tự Động</div>
+              <div style="font-weight:800;font-size:0.89rem;">AI Voice - Điền Hồ Sơ Tự Động</div>
               <div style="font-size:0.7rem;color:#fde68a;">VNPT SmartVoice LIVE • Hỏi &amp; xác nhận từng mục</div>
             </div>
           </div>
@@ -1106,7 +1106,7 @@
           this.micTestBanner.className = 'leco-voice-mictest-banner warn show';
           this.micTestBanner.textContent = '⚠️ Micro đang 0% (không có tín hiệu)! Hãy chọn thiết bị Micro khác ở ô trên hoặc kiểm tra nút tắt tiếng Windows.';
         } else {
-          this.micTestBanner.textContent = `🔄 Đã thu tín hiệu (mức ${Math.round(encoded.peak * 100)}%, max ${maxPct}%) — đang kiểm tra VNPT STT...`;
+          this.micTestBanner.textContent = `🔄 Đã thu tín hiệu (mức ${Math.round(encoded.peak * 100)}%, max ${maxPct}%) - đang kiểm tra VNPT STT...`;
           const b64 = await new Promise((resolve) => {
             const reader = new FileReader();
             reader.onloadend = () => resolve(String(reader.result || '').split(',')[1] || '');
@@ -1119,10 +1119,10 @@
           }).then((r) => r.json());
           if (stt.success && stt.transcript && stt.transcript.trim()) {
             this.micTestBanner.className = 'leco-voice-mictest-banner show';
-            this.micTestBanner.innerHTML = `✅ Micro hoạt động tốt (mức ${Math.round(encoded.peak * 100)}%) — VNPT nghe: "<strong>${escHtml(stt.transcript.trim())}</strong>". Bấm <strong>Nói lại</strong> để tiếp tục!`;
+            this.micTestBanner.innerHTML = `✅ Micro hoạt động tốt (mức ${Math.round(encoded.peak * 100)}%) - VNPT nghe: "<strong>${escHtml(stt.transcript.trim())}</strong>". Bấm <strong>Nói lại</strong> để tiếp tục!`;
           } else {
             this.micTestBanner.className = 'leco-voice-mictest-banner warn show';
-            this.micTestBanner.textContent = `⚠️ Micro có tín hiệu (${Math.round(encoded.peak * 100)}%) nhưng chưa tách được chữ — hãy nói to rõ gần micro hơn!`;
+            this.micTestBanner.textContent = `⚠️ Micro có tín hiệu (${Math.round(encoded.peak * 100)}%) nhưng chưa tách được chữ - hãy nói to rõ gần micro hơn!`;
           }
         }
       } catch (err) {
@@ -1272,7 +1272,7 @@
             SmartBotUI.voiceFab?.classList.add('is-listening');
             const stopBtn = document.getElementById('lecoVoiceStopNowBtn');
             if (stopBtn) stopBtn.style.display = 'inline-flex';
-            if (onInterim) onInterim('🎙️ Sẵn sàng nghe (VNPT SmartVoice)! Mời bạn đọc rồi bấm "⏹️ Xong — Gửi ngay" hoặc ngừng 1,7 giây.');
+            if (onInterim) onInterim('🎙️ Sẵn sàng nghe (VNPT SmartVoice)! Mời bạn đọc rồi bấm "⏹️ Xong - Gửi ngay" hoặc ngừng 1,7 giây.');
 
             const finishCapture = async (shouldSend) => {
               if (stopped) return;
@@ -1319,7 +1319,7 @@
                   const detail = stt.error
                     ? ` (${stt.error})`
                     : ` (đã thu ${encoded.durationSec.toFixed(1)}s, mức mic ${Math.round(encoded.peak * 100)}%)`;
-                  if (onUnsupported) onUnsupported('VNPT SmartVoice chưa tách được chữ' + detail + '. Hãy nói to rõ gần micro rồi bấm "⏹️ Xong — Gửi ngay", hoặc gõ nhanh vào ô bên dưới.');
+                  if (onUnsupported) onUnsupported('VNPT SmartVoice chưa tách được chữ' + detail + '. Hãy nói to rõ gần micro rồi bấm "⏹️ Xong - Gửi ngay", hoặc gõ nhanh vào ô bên dưới.');
                 }
               } catch (err) {
                 if (onUnsupported) onUnsupported('Lỗi gọi VNPT SmartVoice STT: ' + err.message);
@@ -1353,7 +1353,7 @@
                   if (speechFrames >= 2) {
                     heardSpeech = true;
                     lastVoiceTs = now;
-                    if (onInterim) onInterim('🎙️ Đang thu giọng bạn... Nói xong bấm "⏹️ Xong — Gửi ngay" hoặc ngừng 1,7 giây!');
+                    if (onInterim) onInterim('🎙️ Đang thu giọng bạn... Nói xong bấm "⏹️ Xong - Gửi ngay" hoặc ngừng 1,7 giây!');
                   }
                 }
                 return;
@@ -1365,7 +1365,7 @@
                 if (speechFrames >= 2) {
                   heardSpeech = true;
                   lastVoiceTs = now;
-                  if (onInterim) onInterim('🎙️ Đang thu giọng bạn... Nói xong bấm "⏹️ Xong — Gửi ngay" hoặc ngừng 1,7 giây!');
+                  if (onInterim) onInterim('🎙️ Đang thu giọng bạn... Nói xong bấm "⏹️ Xong - Gửi ngay" hoặc ngừng 1,7 giây!');
                 }
               }
 
@@ -1520,7 +1520,7 @@
           <button type="button" class="leco-voice-btn leco-voice-btn--primary" id="lecoVoiceManualSave">Ghi vào ô</button>
         </div>
         <div style="display:flex;flex-wrap:wrap;gap:6px;">
-          <button type="button" class="leco-voice-btn leco-voice-btn--green" id="lecoVoiceStopNowBtn" style="display:none;">⏹️ Xong — Gửi ngay</button>
+          <button type="button" class="leco-voice-btn leco-voice-btn--green" id="lecoVoiceStopNowBtn" style="display:none;">⏹️ Xong - Gửi ngay</button>
           <button type="button" class="leco-voice-btn leco-voice-btn--warn" id="lecoVoiceListenAgain">🎙️ Nói lại</button>
           <button type="button" class="leco-voice-btn leco-voice-btn--soft" id="lecoVoiceSkip">Bỏ qua →</button>
         </div>
@@ -1627,10 +1627,10 @@
         <div class="leco-voice-transcript" id="lecoVoiceFieldConfirmStatus">🔊 Đang đọc lại cho bạn xác nhận...</div>
         ${this.renderMicMeterHtml()}
         <div style="display:flex;gap:6px;flex-wrap:wrap;">
-          <button type="button" class="leco-voice-btn leco-voice-btn--green" id="lecoFieldYesBtn" style="flex:1;padding:10px 12px;">✓ Đúng — Tiếp theo</button>
-          <button type="button" class="leco-voice-btn leco-voice-btn--warn" id="lecoFieldNoBtn" style="padding:10px 12px;">↺ Sai — Đọc lại</button>
+          <button type="button" class="leco-voice-btn leco-voice-btn--green" id="lecoFieldYesBtn" style="flex:1;padding:10px 12px;">✓ Đúng - Tiếp theo</button>
+          <button type="button" class="leco-voice-btn leco-voice-btn--warn" id="lecoFieldNoBtn" style="padding:10px 12px;">↺ Sai - Đọc lại</button>
           <button type="button" class="leco-voice-btn leco-voice-btn--soft" id="lecoConfirmRetryVoiceBtn" style="display:none;width:100%;">🎙️ Nói lại "Đúng" hoặc "Sai"</button>
-          <button type="button" class="leco-voice-btn leco-voice-btn--primary" id="lecoVoiceStopNowBtn" style="display:none;width:100%;">⏹️ Đã nói "Đúng/Sai" — Gửi ngay</button>
+          <button type="button" class="leco-voice-btn leco-voice-btn--primary" id="lecoVoiceStopNowBtn" style="display:none;width:100%;">⏹️ Đã nói "Đúng/Sai" - Gửi ngay</button>
         </div>
       `;
 
@@ -1679,12 +1679,12 @@
             } else if (intent === 'no') {
               retryThisField();
             } else {
-              if (statusEl) statusEl.innerHTML = `Nghe được "<strong>${escHtml(t)}</strong>". Hãy bấm <strong>✓ Đúng — Tiếp theo</strong>, <strong>↺ Sai — Đọc lại</strong> hoặc nói xác nhận lại.`;
+              if (statusEl) statusEl.innerHTML = `Nghe được "<strong>${escHtml(t)}</strong>". Hãy bấm <strong>✓ Đúng - Tiếp theo</strong>, <strong>↺ Sai - Đọc lại</strong> hoặc nói xác nhận lại.`;
               if (retryVoiceBtn) retryVoiceBtn.style.display = 'inline-flex';
             }
           },
           onUnsupported: () => {
-            if (statusEl) statusEl.innerHTML = 'Đã đọc xong! Hãy bấm <strong>✓ Đúng — Tiếp theo</strong> hoặc <strong>↺ Sai — Đọc lại</strong> bên dưới.';
+            if (statusEl) statusEl.innerHTML = 'Đã đọc xong! Hãy bấm <strong>✓ Đúng - Tiếp theo</strong> hoặc <strong>↺ Sai - Đọc lại</strong> bên dưới.';
             if (retryVoiceBtn) retryVoiceBtn.style.display = 'inline-flex';
           }
         });
@@ -1734,7 +1734,7 @@
         <div class="leco-voice-orb-wrap" style="background:#f0fdf4;border-color:#bbf7d0;">
           <div class="leco-voice-orb verified">${SVG_CHECK}</div>
           <div>
-            <div style="font-weight:800;font-size:0.9rem;color:#166534;">Hoàn tất điền — Mời bạn kiểm tra lại!</div>
+            <div style="font-weight:800;font-size:0.9rem;color:#166534;">Hoàn tất điền - Mời bạn kiểm tra lại!</div>
             <div style="font-size:0.75rem;color:#166534;margin-top:2px;">Tất cả thông tin vừa điền đã được tô viền xanh. Hãy check kỹ lại, nếu đúng hết thì nói <strong>"Xác nhận"</strong> hoặc bấm nút dưới.</div>
           </div>
         </div>
@@ -1743,8 +1743,8 @@
         <div class="leco-voice-transcript" id="lecoFinalStatus">🔊 Đang nhắc bạn kiểm tra lại toàn bộ thông tin...</div>
         ${this.renderMicMeterHtml()}
         <div style="display:flex;gap:8px;flex-wrap:wrap;">
-          <button type="button" class="leco-voice-btn leco-voice-btn--green" id="lecoFinalConfirmBtn" style="flex:1;padding:11px 14px;">✓ Đúng hết — Xác nhận</button>
-          <button type="button" class="leco-voice-btn leco-voice-btn--primary" id="lecoVoiceStopNowBtn" style="display:none;width:100%;">⏹️ Đã nói "Xác nhận" — Gửi ngay</button>
+          <button type="button" class="leco-voice-btn leco-voice-btn--green" id="lecoFinalConfirmBtn" style="flex:1;padding:11px 14px;">✓ Đúng hết - Xác nhận</button>
+          <button type="button" class="leco-voice-btn leco-voice-btn--primary" id="lecoVoiceStopNowBtn" style="display:none;width:100%;">⏹️ Đã nói "Xác nhận" - Gửi ngay</button>
         </div>
       `;
 
@@ -1791,11 +1791,11 @@
           if (intent === 'yes') {
             finishAll();
           } else {
-            if (statusEl) statusEl.innerHTML = `Nghe được "<strong>${escHtml(t)}</strong>". Nếu có mục cần chỉnh, bấm nút <strong>Sửa</strong> cạnh mục đó; nếu đúng hết, bấm <strong>✓ Đúng hết — Xác nhận</strong>.`;
+            if (statusEl) statusEl.innerHTML = `Nghe được "<strong>${escHtml(t)}</strong>". Nếu có mục cần chỉnh, bấm nút <strong>Sửa</strong> cạnh mục đó; nếu đúng hết, bấm <strong>✓ Đúng hết - Xác nhận</strong>.`;
           }
         },
         onUnsupported: () => {
-          if (statusEl) statusEl.innerHTML = 'Vui lòng check kỹ lại thông tin trên màn hình rồi bấm <strong>✓ Đúng hết — Xác nhận</strong>.';
+          if (statusEl) statusEl.innerHTML = 'Vui lòng check kỹ lại thông tin trên màn hình rồi bấm <strong>✓ Đúng hết - Xác nhận</strong>.';
         }
       });
     }
