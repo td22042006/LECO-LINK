@@ -344,8 +344,9 @@
         box-shadow: 0 0 0 4px rgba(74, 222, 128, 0.26); flex-shrink: 0;
       }
       @media (max-width: 767px) {
-        .leco-ai-dock { right: 14px; bottom: 16px; }
-        .leco-dock-fab { padding: 10px 14px; font-size: 0.78rem; }
+        .leco-ai-dock { right: 12px; bottom: 14px; gap: 8px; }
+        .leco-dock-fab { padding: 9px 14px; font-size: 0.77rem; }
+        body.leco-mobile-panel-open .leco-ai-dock { opacity: 0; pointer-events: none; }
       }
 
       /* Chatbot Hỗ trợ 24/7 Drawer */
@@ -353,13 +354,16 @@
         position: fixed; right: 22px; bottom: 148px; width: 378px;
         max-width: calc(100vw - 24px); max-height: min(520px, calc(100vh - 175px));
         background: #ffffff; border: 1px solid #e2e8f0; border-radius: 22px;
-        box-shadow: 0 24px 60px rgba(15, 23, 42, 0.24); z-index: 9998;
+        box-shadow: 0 24px 60px rgba(15, 23, 42, 0.24); z-index: 100020;
         display: none; flex-direction: column; overflow: hidden;
         font-family: 'Archivo', system-ui, sans-serif; color: #0f172a;
       }
       .leco-aibot-drawer.open { display: flex; }
       @media (max-width: 767px) {
-        .leco-aibot-drawer { right: 12px; bottom: 136px; width: calc(100vw - 24px); }
+        .leco-aibot-drawer {
+          left: 10px; right: 10px; bottom: 10px; width: auto; max-width: none;
+          max-height: min(560px, calc(100dvh - 20px)); border-radius: 18px;
+        }
       }
       .leco-aibot-head {
         background: linear-gradient(135deg, #0f172a 0%, #1e293b 55%, #922724 100%);
@@ -444,7 +448,21 @@
       }
       .leco-voice-panel.open { display: flex; }
       @media (max-width: 767px) {
-        .leco-voice-panel { right: 12px; bottom: 136px; width: calc(100vw - 24px); }
+        .leco-voice-panel {
+          left: 10px; right: 10px; bottom: 10px; width: auto; max-width: none;
+          max-height: calc(100dvh - 20px); border-radius: 18px;
+        }
+        .leco-voice-head { padding: 10px 12px; }
+        .leco-voice-micbar { padding: 6px 10px; gap: 6px; }
+        .leco-voice-body { padding: 10px 12px; gap: 7px; }
+        .leco-voice-orb-wrap { padding: 8px 10px; gap: 9px; }
+        .leco-voice-orb { width: 36px; height: 36px; }
+        .leco-voice-transcript { padding: 7px 10px; font-size: 0.76rem; min-height: 30px; }
+        .leco-voice-summary-list { max-height: 150px; }
+      }
+      @media (max-width: 767px) and (max-height: 700px) {
+        .leco-voice-summary-list { max-height: 112px; }
+        .leco-voice-summary-item { padding: 6px 9px; }
       }
       .leco-voice-head {
         background: linear-gradient(135deg, #922724 0%, #b8322e 60%, #c2410c 100%);
@@ -539,7 +557,7 @@
       }
       .leco-voice-manual-row { display: flex; gap: 6px; }
       .leco-voice-manual-row input {
-        flex: 1; border: 1.5px solid #cbd5e1; border-radius: 10px;
+        flex: 1; min-width: 0; border: 1.5px solid #cbd5e1; border-radius: 10px;
         padding: 8px 11px; font-size: 0.82rem; font-family: inherit;
       }
       .leco-voice-btn {
@@ -558,7 +576,7 @@
 
       .leco-voice-summary-list {
         display: flex; flex-direction: column; gap: 6px;
-        max-height: 185px; overflow-y: auto;
+        flex-shrink: 0; max-height: 185px; overflow-y: auto;
       }
       .leco-voice-summary-item {
         display: flex; align-items: center; justify-content: space-between; gap: 8px;
@@ -579,6 +597,25 @@
         box-shadow: 0 0 0 5px rgba(22, 163, 74, 0.15) !important;
         background-color: #f0fdf4 !important;
         transition: all 0.25s ease !important;
+      }
+
+      /* Mobile responsive overrides (kept at end of stylesheet so they win CSS cascade) */
+      @media (max-width: 767px) {
+        .leco-voice-panel {
+          left: 10px; right: 10px; bottom: 10px; width: auto; max-width: none;
+          max-height: calc(100dvh - 20px); border-radius: 18px;
+        }
+        .leco-voice-head { padding: 10px 12px; }
+        .leco-voice-micbar { padding: 6px 10px; gap: 6px; }
+        .leco-voice-body { padding: 10px 12px; gap: 7px; }
+        .leco-voice-orb-wrap { padding: 8px 10px; gap: 9px; }
+        .leco-voice-orb { width: 36px; height: 36px; }
+        .leco-voice-transcript { padding: 7px 10px; font-size: 0.76rem; min-height: 30px; }
+        .leco-voice-summary-list { max-height: 150px; }
+      }
+      @media (max-width: 767px) and (max-height: 700px) {
+        .leco-voice-summary-list { max-height: 112px; }
+        .leco-voice-summary-item { padding: 5px 9px; font-size: 0.75rem; }
       }
     `;
     document.head.appendChild(style);
@@ -683,9 +720,15 @@
     open() {
       VoiceAssistant.stop();
       this.drawer.classList.add('open');
+      document.body.classList.add('leco-mobile-panel-open');
       setTimeout(() => this.inputEl?.focus(), 100);
     },
-    close() { this.drawer.classList.remove('open'); },
+    close() {
+      this.drawer.classList.remove('open');
+      if (!VoiceAssistant.panel?.classList.contains('open')) {
+        document.body.classList.remove('leco-mobile-panel-open');
+      }
+    },
     toggle() {
       if (this.drawer.classList.contains('open')) this.close();
       else this.open();
@@ -1402,6 +1445,7 @@
       this.singleEditReturnToFinal = false;
       this.isRunning = true;
       this.panel.classList.add('open');
+      document.body.classList.add('leco-mobile-panel-open');
 
       if (!form || fields.length === 0) {
         this.bodyEl.innerHTML = `
@@ -1422,6 +1466,9 @@
       this.releaseMicStream();
       this.clearFieldHighlights();
       if (this.panel) this.panel.classList.remove('open');
+      if (!SmartBotUI.drawer?.classList.contains('open')) {
+        document.body.classList.remove('leco-mobile-panel-open');
+      }
     },
 
     // STEP 1: Ask current field -> listen -> write into form input -> jump to per-field confirm!
