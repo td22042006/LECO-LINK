@@ -1,10 +1,13 @@
 /* ============================================================================
-   LECO-LINK TP.HCM — Merchant Registration AI Assistant Dock
+   LECO-LINK TP.HCM — Merchant Registration AI Assistant Dock (v8)
    (Chỉ hiển thị tại trang Đăng ký kinh doanh /dia-phuong/:slug/merchant)
-   Góc dưới phải gồm 2 nút xếp chồng gọn:
-   - Trên: AI Voice (hỏi từng thông tin -> nghe & điền -> đọc lại xác nhận từng mục
-     -> qua mục tiếp theo cho đến hết -> nhắc check lại toàn bộ & xác nhận)
-   - Dưới: Chatbot Hỗ trợ 24/7 (VNPT SmartBot + RAG OCOP)
+   - Nút trên: AI Voice (VNPT SmartVoice TTS + STT LIVE)
+       1) Hỏi từng mục tự nhiên bằng giọng VNPT SmartVoice TTS (pre-fetch mượt)
+       2) Thu âm chuẩn PCM 16kHz Mono WAV (Auto-VAD + Trim + Robust Auto-Gain + Chọn & Thử Micro)
+          -> Gửi trực tiếp VNPT SmartVoice STT -> Chuẩn hóa tiếng Việt -> Điền vào ô
+       3) Đọc lại ngay thông tin vừa ghi để xác nhận từng mục ("Đúng" -> tiếp / "Sai" -> đọc lại)
+       4) Điền xong hết -> Tô viền xanh toàn bộ -> Nhắc check kỹ & xác nhận lần cuối
+   - Nút dưới: Chatbot Hỗ trợ 24/7 (VNPT SmartBot + RAG OCOP)
    ============================================================================ */
 (function () {
   'use strict';
@@ -12,7 +15,7 @@
   if (window.__LECO_SMARTBOT_VOICE_INIT__) return;
   window.__LECO_SMARTBOT_VOICE_INIT__ = true;
 
-  // ── Helpers ───────────────────────────────────────────────────────────────
+  // ── Text & Vietnamese Speech Normalization Helpers ────────────────────────
   function escHtml(str) {
     return String(str == null ? '' : str)
       .replace(/&/g, '&amp;')
@@ -29,27 +32,170 @@
   }
 
   function stripDiacritics(str) {
-    return String(str || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D');
+    return String(str || '')
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .replace(/đ/g, 'd')
+      .replace(/Đ/g, 'D');
+  }
+
+  function cleanEdgePunct(str) {
+    return String(str || '').trim().replace(/^[\s.,;:!?"""'']+/, '').replace(/[\s.,;:!?"""'']+$/, '').trim();
+  }
+
+  function titleCaseVietnamese(str) {
+    return cleanEdgePunct(str)
+      .replace(/\s+/g, ' ')
+      .split(' ')
+      .filter(Boolean)
+      .map((w) => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase())
+      .join(' ');
+  }
+
+  function stripNameFiller(raw) {
+    let s = cleanEdgePunct(raw);
+    s = s.replace(/^(?:dạ\s+|vâng\s+|à\s+|ờ\s+)+/i, '');
+    s = s.replace(/^(?:xin\s+chào\s*,?\s*)/i, '');
+    s = s.replace(/^(?:họ\s+(?:và\s+)?tên(?:\s+đầy\s+đủ)?(?:\s+của\s+(?:tôi|em|mình|cháu))?\s*(?:là)?\s*[:,-]?\s*)/i, '');
+    s = s.replace(/^(?:(?:tôi|em|mình|cháu|anh|chị)\s+(?:tên\s+là|là)\s+)/i, '');
+    s = s.replace(/^(?:tên\s+(?:của\s+(?:tôi|em|mình)\s+)?là\s+)/i, '');
+    return cleanEdgePunct(s);
   }
 
   function vnWordsToDigits(raw) {
     const map = {
-      'không': '0', 'khong': '0', 'linh': '0', 'lẻ': '0',
-      'một': '1', 'mot': '1', 'mốt': '1',
-      'hai': '2', 'ba': '3', 'bốn': '4', 'bon': '4', 'tư': '4', 'tu': '4',
-      'năm': '5', 'nam': '5', 'lăm': '5',
-      'sáu': '6', 'sau': '6', 'bảy': '7', 'bay': '7', 'bẩy': '7',
-      'tám': '8', 'tam': '8', 'chín': '9', 'chin': '9'
+      'khong': '0', 'linh': '0', 'le': '0',
+      'mot': '1', 'hai': '2', 'ba': '3',
+      'bon': '4', 'tu': '4',
+      'nam': '5', 'lam': '5', 'nham': '5',
+      'sau': '6', 'bay': '7', 'tam': '8', 'chin': '9'
     };
-    return String(raw || '')
-      .toLowerCase()
-      .split(/[\s,.-]+/)
+    const norm = stripDiacritics(String(raw || '').toLowerCase());
+    return norm
+      .split(/[\s,.\-_/]+/)
       .map((tok) => (map[tok] !== undefined ? map[tok] : tok))
       .join('');
   }
 
+  // Parse Vietnamese spoken number 0..2100 (for day, month, year)
+  function parseVnNumberSegment(seg) {
+    const s = stripDiacritics(String(seg || '').toLowerCase()).trim();
+    if (!s) return NaN;
+    if (s === 'gieng') return 1;
+    if (s === 'chap') return 12;
+    const direct = s.match(/^\d+$/);
+    if (direct) return parseInt(direct[0], 10);
+
+    const units = {
+      'khong': 0, 'linh': 0, 'le': 0,
+      'mot': 1, 'hai': 2, 'ba': 3, 'bon': 4, 'tu': 4,
+      'nam': 5, 'lam': 5, 'nham': 5, 'sau': 6, 'bay': 7, 'tam': 8, 'chin': 9
+    };
+    const tokens = s.split(/\s+/).filter(Boolean);
+    if (tokens.every((t) => /^\d+$/.test(t) || units[t] !== undefined)) {
+      // Digit-by-digit reading like "một chín chín năm" -> 1995 or "hai không không sáu" -> 2006
+      if (tokens.length === 4) {
+        return parseInt(tokens.map((t) => (units[t] !== undefined ? String(units[t]) : t)).join(''), 10);
+      }
+      if (tokens.length === 2 && tokens[0] !== 'khong' && tokens[0] !== 'linh' && tokens[0] !== 'le') {
+        const d1 = units[tokens[0]] !== undefined ? units[tokens[0]] : parseInt(tokens[0], 10);
+        const d2 = units[tokens[1]] !== undefined ? units[tokens[1]] : parseInt(tokens[1], 10);
+        if (d1 >= 1 && d1 <= 9 && d2 >= 0 && d2 <= 9) return d1 * 10 + d2;
+      }
+    }
+
+    let total = 0;
+    let current = 0;
+    let hasDigit = false;
+    for (const tok of tokens) {
+      if (tok === 'nghin' || tok === 'ngan') {
+        total += (hasDigit ? current : 1) * 1000;
+        current = 0;
+        hasDigit = false;
+      } else if (tok === 'tram') {
+        total += (hasDigit ? current : 1) * 100;
+        current = 0;
+        hasDigit = false;
+      } else if (tok === 'muoi') {
+        current = (hasDigit ? current : 1) * 10;
+        hasDigit = true;
+      } else if (tok === 'linh' || tok === 'le') {
+        // separator before single unit
+      } else if (units[tok] !== undefined) {
+        current += units[tok];
+        hasDigit = true;
+      } else if (/^\d+$/.test(tok)) {
+        current += parseInt(tok, 10);
+        hasDigit = true;
+      }
+    }
+    const val = total + current;
+    return val > 0 ? val : NaN;
+  }
+
+  function parseVietnameseDate(raw) {
+    const clean = cleanEdgePunct(raw);
+    if (!clean) return '';
+
+    // 1. ISO YYYY-MM-DD
+    const mYmd = clean.match(/(\d{4})[-/.\s]+(\d{1,2})[-/.\s]+(\d{1,2})/);
+    if (mYmd) {
+      const y = parseInt(mYmd[1], 10), m = parseInt(mYmd[2], 10), d = parseInt(mYmd[3], 10);
+      if (y >= 1900 && y <= 2100 && m >= 1 && m <= 12 && d >= 1 && d <= 31) {
+        return `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+      }
+    }
+
+    // 2. Numeric DD/MM/YYYY or "Ngày 15/8/1995"
+    const nums = clean.match(/\d+/g);
+    if (nums && nums.length >= 3) {
+      let d = parseInt(nums[0], 10), m = parseInt(nums[1], 10), y = parseInt(nums[2], 10);
+      if (d > 1900 && y <= 31) { const tmp = d; d = y; y = tmp; }
+      if (y < 100) y = y > 26 ? 1900 + y : 2000 + y;
+      if (m >= 1 && m <= 12 && d >= 1 && d <= 31 && y >= 1900 && y <= 2100) {
+        return `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+      }
+    }
+
+    // 3. Vietnamese spoken words: "(tôi sinh) (ngày/mùng/mồng) <day> tháng <month> năm <year>"
+    let norm = stripDiacritics(clean.toLowerCase())
+      .replace(/\b(gach|xuyet|xet|tren)\b/g, ' / ')
+      .replace(/[^\w\s/]/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+    norm = norm.replace(/^(?:(?:da|vang)\s+)?(?:(?:toi|em|minh|chau)\s+)?(?:sinh\s+)?(?:vao\s+)?(?:(?:ngay|mung|mong)\s+)?/, '');
+
+    // 3a. Slash-separated spoken tokens ("muoi lam / tam / mot chin chin lam")
+    if (norm.includes('/')) {
+      const parts = norm.split('/').map((p) => p.trim()).filter(Boolean);
+      if (parts.length >= 3) {
+        const d = parseVnNumberSegment(parts[0]);
+        const m = parseVnNumberSegment(parts[1]);
+        let y = parseVnNumberSegment(parts[2]);
+        if (y < 100) y = y > 26 ? 1900 + y : 2000 + y;
+        if (!Number.isNaN(d) && !Number.isNaN(m) && !Number.isNaN(y) && m >= 1 && m <= 12 && d >= 1 && d <= 31 && y >= 1900 && y <= 2100) {
+          return `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+        }
+      }
+    }
+
+    // 3b. "<day> thang <month> (nam) <year>"
+    const spoken = norm.match(/^(.+?)\s+thang\s+(.+?)\s+(?:nam\s+)?(.+)$/);
+    if (spoken) {
+      const d = parseVnNumberSegment(spoken[1]);
+      const m = parseVnNumberSegment(spoken[2]);
+      let y = parseVnNumberSegment(spoken[3]);
+      if (y < 100) y = y > 26 ? 1900 + y : 2000 + y;
+      if (!Number.isNaN(d) && !Number.isNaN(m) && !Number.isNaN(y) && m >= 1 && m <= 12 && d >= 1 && d <= 31 && y >= 1900 && y <= 2100) {
+        return `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+      }
+    }
+
+    return '';
+  }
+
   function normalizeSpokenValue(raw, field) {
-    let val = String(raw || '').trim();
+    let val = cleanEdgePunct(raw);
     if (!val) return '';
     const vtype = field.voiceType || field.type || 'text';
 
@@ -62,26 +208,18 @@
       return stripDiacritics(val).replace(/\s+/g, '');
     }
 
-    if (vtype === 'phone' || vtype === 'tel' || vtype === 'id_card' || vtype === 'number') {
-      const converted = vnWordsToDigits(val);
-      const digits = converted.replace(/[^\d]/g, '');
-      return digits || val.replace(/\s+/g, '');
+    if (vtype === 'phone' || vtype === 'tel') {
+      let digits = vnWordsToDigits(val).replace(/[^\d]/g, '');
+      if (digits.startsWith('84') && digits.length >= 10) digits = '0' + digits.slice(2);
+      return digits;
+    }
+
+    if (vtype === 'id_card' || vtype === 'number') {
+      return vnWordsToDigits(val).replace(/[^\d]/g, '');
     }
 
     if (vtype === 'date') {
-      const mYmd = val.match(/(\d{4})[-/\s]+(\d{1,2})[-/\s]+(\d{1,2})/);
-      if (mYmd) {
-        return `${mYmd[1]}-${String(mYmd[2]).padStart(2, '0')}-${String(mYmd[3]).padStart(2, '0')}`;
-      }
-      const nums = val.match(/\d+/g);
-      if (nums && nums.length >= 3) {
-        let [d, m, y] = nums.map((n) => parseInt(n, 10));
-        if (y < 100) y = y > 30 ? 1900 + y : 2000 + y;
-        if (m >= 1 && m <= 12 && d >= 1 && d <= 31 && y >= 1900 && y <= 2100) {
-          return `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
-        }
-      }
-      return val;
+      return parseVietnameseDate(val);
     }
 
     if (vtype === 'select' && field.el && field.el.tagName === 'SELECT') {
@@ -100,10 +238,39 @@
       return best ? best.value : (field.el.value || '');
     }
 
-    if (/name|full_name/i.test(field.name || '')) {
-      val = val.replace(/(^|\s)\S/g, (c) => c.toUpperCase());
+    if (field.name === 'full_name') {
+      return titleCaseVietnamese(stripNameFiller(val));
     }
     return val;
+  }
+
+  // Classify YES/NO confirmation safely — ALWAYS check NEGATIVE intent BEFORE POSITIVE!
+  function classifyConfirmIntent(raw) {
+    const clean = stripDiacritics(cleanEdgePunct(raw).toLowerCase());
+    if (!clean) return 'unknown';
+    // Negative phrases FIRST (e.g., "sai rồi", "rồi đọc lại", "không đúng", "chưa đúng", "sửa lại")
+    if (/(khong\s*dung|chua\s*dung|khong\s*phai|chua\s*phai|\bsai\b|\bnham\b|\bsua\b|doc\s*lai|noi\s*lai|ghi\s*lai|lam\s*lai|\bkhong\b)/.test(clean)) {
+      return 'no';
+    }
+    // Positive phrases (e.g., "đúng", "đúng rồi", "xác nhận", "chính xác", "ok", "được", "tiếp")
+    if (/(\bdung\b|xac\s*nhan|chinh\s*xac|\bchuan\b|\bok\b|\bokay\b|\bduoc\b|\btiep\b|\bqua\b|dong\s*y|hoan\s*tat|\bxong\b|\bphai\b)/.test(clean)) {
+      return 'yes';
+    }
+    return 'unknown';
+  }
+
+  function validateFieldHint(field, normalizedVal) {
+    if (!normalizedVal) {
+      if (field.voiceType === 'date') return 'Chưa nhận được đúng Ngày/Tháng/Năm. Mời bạn đọc kiểu: "ngày 15 tháng 8 năm 1995".';
+      return 'Chưa nhận được giá trị hợp lệ. Mời bạn đọc lại rõ hơn.';
+    }
+    if (field.voiceType === 'id_card' && !/^\d{9,12}$/.test(normalizedVal)) {
+      return `Đang nghe được "${normalizedVal}" (${normalizedVal.length} chữ số — CCCD chuẩn gồm 9 đến 12 chữ số). Bạn có thể nói "Sai" để đọc lại!`;
+    }
+    if ((field.voiceType === 'phone' || field.voiceType === 'tel') && !/^0\d{8,10}$/.test(normalizedVal)) {
+      return `Đang nghe được "${normalizedVal}" (${normalizedVal.length} chữ số — SĐT VN thường gồm 10 số bắt đầu bằng 0). Bạn có thể nói "Sai" để đọc lại!`;
+    }
+    return '';
   }
 
   function buildNaturalQuestion(field) {
@@ -122,7 +289,8 @@
   function readableValueForSpeech(field, val) {
     if (!val) return 'đang bỏ trống';
     if (field.voiceType === 'phone' || field.voiceType === 'tel' || field.voiceType === 'id_card') {
-      return String(val).split('').join(' ');
+      // Group digits in chunks of 3 for natural VNPT TTS cadence
+      return String(val).replace(/(\d{3})(?=\d)/g, '$1, ').split('').join(' ');
     }
     if (field.voiceType === 'date' && /^\d{4}-\d{2}-\d{2}$/.test(val)) {
       const [y, m, d] = val.split('-');
@@ -147,36 +315,20 @@
     const style = document.createElement('style');
     style.id = 'lecoMerchantAiDockStyles';
     style.textContent = `
-      /* Stacked Bottom-Right AI Dock (AI Voice on top, Chatbot Hỗ trợ 24/7 below) */
       .leco-ai-dock {
-        position: fixed;
-        right: 22px;
-        bottom: 22px;
-        z-index: 9992;
-        display: flex;
-        flex-direction: column;
-        align-items: flex-end;
-        gap: 10px;
+        position: fixed; right: 22px; bottom: 22px; z-index: 9992;
+        display: flex; flex-direction: column; align-items: flex-end; gap: 10px;
         font-family: 'Archivo', system-ui, sans-serif;
       }
       .leco-dock-fab {
-        display: inline-flex;
-        align-items: center;
-        gap: 9px;
-        padding: 12px 18px;
-        border-radius: 999px;
-        border: 2px solid rgba(255, 255, 255, 0.92);
-        color: #ffffff;
-        font-family: 'Archivo', system-ui, sans-serif;
-        font-size: 0.84rem;
-        font-weight: 700;
-        cursor: pointer;
-        box-shadow: 0 12px 28px rgba(15, 23, 42, 0.25);
+        display: inline-flex; align-items: center; gap: 9px;
+        padding: 12px 18px; border-radius: 999px;
+        border: 2px solid rgba(255, 255, 255, 0.92); color: #ffffff;
+        font-family: 'Archivo', system-ui, sans-serif; font-size: 0.84rem; font-weight: 700;
+        cursor: pointer; box-shadow: 0 12px 28px rgba(15, 23, 42, 0.25);
         transition: transform 0.2s ease, box-shadow 0.2s ease;
       }
-      .leco-dock-fab:hover {
-        transform: translateY(-2px) scale(1.02);
-      }
+      .leco-dock-fab:hover { transform: translateY(-2px) scale(1.02); }
       .leco-dock-fab--voice {
         background: linear-gradient(135deg, #922724 0%, #c2410c 100%);
         box-shadow: 0 12px 28px rgba(146, 39, 36, 0.34);
@@ -188,10 +340,8 @@
         background: linear-gradient(135deg, #0f172a 0%, #1e293b 60%, #922724 100%);
       }
       .leco-aibot-dot {
-        width: 8px; height: 8px; border-radius: 50%;
-        background: #4ade80;
-        box-shadow: 0 0 0 4px rgba(74, 222, 128, 0.26);
-        flex-shrink: 0;
+        width: 8px; height: 8px; border-radius: 50%; background: #4ade80;
+        box-shadow: 0 0 0 4px rgba(74, 222, 128, 0.26); flex-shrink: 0;
       }
       @media (max-width: 767px) {
         .leco-ai-dock { right: 14px; bottom: 16px; }
@@ -200,22 +350,12 @@
 
       /* Chatbot Hỗ trợ 24/7 Drawer */
       .leco-aibot-drawer {
-        position: fixed;
-        right: 22px;
-        bottom: 148px;
-        width: 378px;
-        max-width: calc(100vw - 24px);
-        max-height: min(520px, calc(100vh - 175px));
-        background: #ffffff;
-        border: 1px solid #e2e8f0;
-        border-radius: 22px;
-        box-shadow: 0 24px 60px rgba(15, 23, 42, 0.24);
-        z-index: 9998;
-        display: none;
-        flex-direction: column;
-        overflow: hidden;
-        font-family: 'Archivo', system-ui, sans-serif;
-        color: #0f172a;
+        position: fixed; right: 22px; bottom: 148px; width: 378px;
+        max-width: calc(100vw - 24px); max-height: min(520px, calc(100vh - 175px));
+        background: #ffffff; border: 1px solid #e2e8f0; border-radius: 22px;
+        box-shadow: 0 24px 60px rgba(15, 23, 42, 0.24); z-index: 9998;
+        display: none; flex-direction: column; overflow: hidden;
+        font-family: 'Archivo', system-ui, sans-serif; color: #0f172a;
       }
       .leco-aibot-drawer.open { display: flex; }
       @media (max-width: 767px) {
@@ -223,28 +363,23 @@
       }
       .leco-aibot-head {
         background: linear-gradient(135deg, #0f172a 0%, #1e293b 55%, #922724 100%);
-        color: #ffffff;
-        padding: 14px 16px;
+        color: #ffffff; padding: 14px 16px;
         display: flex; align-items: center; justify-content: space-between; gap: 10px;
       }
       .leco-aibot-head-left { display: flex; align-items: center; gap: 10px; min-width: 0; }
       .leco-aibot-avatar {
         width: 38px; height: 38px; border-radius: 12px;
-        background: rgba(255, 255, 255, 0.14);
-        border: 1px solid rgba(255, 255, 255, 0.25);
+        background: rgba(255, 255, 255, 0.14); border: 1px solid rgba(255, 255, 255, 0.25);
         display: flex; align-items: center; justify-content: center; flex-shrink: 0;
       }
       .leco-aibot-title { font-weight: 800; font-size: 0.9rem; line-height: 1.2; }
       .leco-aibot-sub { font-size: 0.7rem; color: #cbd5e1; display: flex; align-items: center; gap: 5px; margin-top: 2px; }
       .leco-aibot-iconbtn {
         width: 32px; height: 32px; border-radius: 999px;
-        border: 1px solid rgba(255, 255, 255, 0.24);
-        background: rgba(255, 255, 255, 0.12);
-        color: #ffffff; cursor: pointer;
-        display: inline-flex; align-items: center; justify-content: center;
+        border: 1px solid rgba(255, 255, 255, 0.24); background: rgba(255, 255, 255, 0.12);
+        color: #ffffff; cursor: pointer; display: inline-flex; align-items: center; justify-content: center;
       }
       .leco-aibot-iconbtn:hover { background: rgba(255, 255, 255, 0.26); }
-
       .leco-aibot-msgs {
         flex: 1; overflow-y: auto; padding: 14px; background: #f8fafc;
         display: flex; flex-direction: column; gap: 10px;
@@ -298,24 +433,14 @@
         cursor: pointer; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;
       }
 
-      /* AI Voice Assistant Floating Panel (opens right above the dock) */
+      /* AI Voice Assistant Panel */
       .leco-voice-panel {
-        position: fixed;
-        right: 22px;
-        bottom: 148px;
-        width: 400px;
-        max-width: calc(100vw - 24px);
-        max-height: calc(100vh - 172px);
-        background: #ffffff;
-        border: 2px solid #922724;
-        border-radius: 22px;
-        box-shadow: 0 26px 64px rgba(15, 23, 42, 0.28);
-        z-index: 100020;
-        display: none;
-        flex-direction: column;
-        overflow: hidden;
-        font-family: 'Archivo', system-ui, sans-serif;
-        color: #0f172a;
+        position: fixed; right: 22px; bottom: 148px; width: 412px;
+        max-width: calc(100vw - 24px); max-height: calc(100vh - 168px);
+        background: #ffffff; border: 2px solid #922724; border-radius: 22px;
+        box-shadow: 0 26px 64px rgba(15, 23, 42, 0.28); z-index: 100020;
+        display: none; flex-direction: column; overflow: hidden;
+        font-family: 'Archivo', system-ui, sans-serif; color: #0f172a;
       }
       .leco-voice-panel.open { display: flex; }
       @media (max-width: 767px) {
@@ -323,11 +448,41 @@
       }
       .leco-voice-head {
         background: linear-gradient(135deg, #922724 0%, #b8322e 60%, #c2410c 100%);
-        color: #ffffff; padding: 14px 16px;
-        display: flex; align-items: center; justify-content: space-between; gap: 10px;
+        color: #ffffff; padding: 13px 15px;
+        display: flex; align-items: center; justify-content: space-between; gap: 8px;
       }
+      .leco-voice-micbar {
+        padding: 8px 14px;
+        background: #f8fafc;
+        border-bottom: 1px solid #e2e8f0;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        font-size: 0.72rem;
+        color: #475569;
+      }
+      .leco-voice-micbar select {
+        flex: 1; min-width: 0;
+        border: 1px solid #cbd5e1; border-radius: 8px;
+        padding: 4px 8px; font-size: 0.73rem; font-family: inherit;
+        background: #ffffff; color: #0f172a;
+      }
+      .leco-voice-mictest-btn {
+        border: 1px solid #cbd5e1; background: #ffffff; color: #0f172a;
+        border-radius: 8px; padding: 4px 8px; font-size: 0.71rem; font-weight: 700;
+        cursor: pointer; white-space: nowrap; font-family: inherit;
+        transition: all 0.15s;
+      }
+      .leco-voice-mictest-btn:hover { border-color: #922724; color: #922724; background: #fdf2f2; }
+      .leco-voice-mictest-btn:disabled { opacity: 0.6; cursor: wait; }
+      .leco-voice-mictest-banner {
+        display: none; padding: 7px 14px; font-size: 0.73rem; line-height: 1.4;
+        border-bottom: 1px solid #e2e8f0; background: #f0fdf4; color: #166534; font-weight: 600;
+      }
+      .leco-voice-mictest-banner.warn { background: #fffbeb; color: #92400e; }
+      .leco-voice-mictest-banner.show { display: block; }
       .leco-voice-body {
-        padding: 16px; overflow-y: auto; display: flex; flex-direction: column; gap: 12px;
+        padding: 15px; overflow-y: auto; display: flex; flex-direction: column; gap: 11px;
       }
       .leco-voice-stepbar { display: flex; gap: 4px; }
       .leco-voice-stepbar span { flex: 1; height: 5px; border-radius: 999px; background: #e2e8f0; transition: background 0.25s; }
@@ -335,18 +490,18 @@
       .leco-voice-stepbar span.active { background: #922724; }
 
       .leco-voice-orb-wrap {
-        display: flex; align-items: center; gap: 14px; padding: 12px 14px;
-        border-radius: 16px; background: #f8fafc; border: 1px solid #e2e8f0;
+        display: flex; align-items: center; gap: 13px; padding: 11px 13px;
+        border-radius: 15px; background: #f8fafc; border: 1px solid #e2e8f0;
       }
       .leco-voice-orb {
-        width: 48px; height: 48px; border-radius: 50%;
+        width: 46px; height: 46px; border-radius: 50%;
         background: linear-gradient(135deg, #922724, #d97706); color: #ffffff;
         display: flex; align-items: center; justify-content: center; flex-shrink: 0; position: relative;
       }
       .leco-voice-orb.listening::after {
         content: ''; position: absolute; inset: -6px; border-radius: 50%;
         border: 3px solid rgba(146, 39, 36, 0.45);
-        animation: lecoVoicePulse 1.2s infinite ease-out;
+        animation: lecoVoicePulse 1.15s infinite ease-out;
       }
       .leco-voice-orb.speaking { background: linear-gradient(135deg, #1d4ed8, #0ea5e9); }
       .leco-voice-orb.verified { background: linear-gradient(135deg, #15803d, #22c55e); }
@@ -358,14 +513,14 @@
       .leco-voice-transcript {
         padding: 10px 12px; border-radius: 12px;
         background: #fffbeb; border: 1px solid #fde68a;
-        font-size: 0.82rem; color: #92400e; min-height: 40px;
+        font-size: 0.81rem; color: #92400e; min-height: 38px; line-height: 1.45;
       }
       .leco-voice-meter-wrap {
         display: flex; align-items: center; gap: 8px;
         font-size: 0.72rem; color: #475569; font-weight: 700;
       }
       .leco-voice-meter-track {
-        flex: 1; height: 7px; border-radius: 999px; background: #e2e8f0; overflow: hidden;
+        flex: 1; height: 8px; border-radius: 999px; background: #e2e8f0; overflow: hidden;
       }
       .leco-voice-meter-fill {
         height: 100%; width: 4%; border-radius: 999px;
@@ -373,9 +528,14 @@
         transition: width 0.08s linear;
       }
       .leco-voice-confirm-box {
-        padding: 12px 14px; border-radius: 14px;
+        padding: 11px 13px; border-radius: 14px;
         background: #f0fdf4; border: 1.5px solid #86efac;
         color: #166534; font-size: 0.84rem;
+      }
+      .leco-voice-warn-note {
+        padding: 8px 11px; border-radius: 10px;
+        background: #fef2f2; border: 1px solid #fecaca;
+        color: #991b1b; font-size: 0.76rem; font-weight: 600;
       }
       .leco-voice-manual-row { display: flex; gap: 6px; }
       .leco-voice-manual-row input {
@@ -383,8 +543,8 @@
         padding: 8px 11px; font-size: 0.82rem; font-family: inherit;
       }
       .leco-voice-btn {
-        border: none; border-radius: 999px; padding: 9px 14px;
-        font-size: 0.79rem; font-weight: 700; cursor: pointer; font-family: inherit;
+        border: none; border-radius: 999px; padding: 8px 13px;
+        font-size: 0.78rem; font-weight: 700; cursor: pointer; font-family: inherit;
         display: inline-flex; align-items: center; justify-content: center; gap: 6px;
         transition: all 0.16s;
       }
@@ -398,7 +558,7 @@
 
       .leco-voice-summary-list {
         display: flex; flex-direction: column; gap: 6px;
-        max-height: 200px; overflow-y: auto;
+        max-height: 185px; overflow-y: auto;
       }
       .leco-voice-summary-item {
         display: flex; align-items: center; justify-content: space-between; gap: 8px;
@@ -444,7 +604,7 @@
       dock.className = 'leco-ai-dock';
       dock.id = 'lecoMerchantAiDock';
       dock.innerHTML = `
-        <button type="button" id="lecoVoiceFab" class="leco-dock-fab leco-dock-fab--voice" aria-label="Bật AI Voice điền thông tin bằng giọng nói" title="AI Voice: Hỏi từng mục & tự điền hồ sơ bằng giọng nói">
+        <button type="button" id="lecoVoiceFab" class="leco-dock-fab leco-dock-fab--voice" aria-label="Bật AI Voice điền thông tin bằng giọng nói" title="AI Voice: Hỏi từng mục & tự điền hồ sơ bằng giọng nói VNPT SmartVoice">
           ${SVG_MIC}
           <span>AI Voice điền hồ sơ</span>
         </button>
@@ -506,15 +666,9 @@
 
       drawer.addEventListener('click', (e) => {
         const chip = e.target.closest('[data-ai-prompt]');
-        if (chip) {
-          this.send(chip.getAttribute('data-ai-prompt'));
-          return;
-        }
+        if (chip) { this.send(chip.getAttribute('data-ai-prompt')); return; }
         const act = e.target.closest('[data-ai-action="start_voice"]');
-        if (act) {
-          this.close();
-          VoiceAssistant.start();
-        }
+        if (act) { this.close(); VoiceAssistant.start(); }
       });
 
       drawer.querySelector('#lecoAiBotForm').addEventListener('submit', (e) => {
@@ -531,9 +685,7 @@
       this.drawer.classList.add('open');
       setTimeout(() => this.inputEl?.focus(), 100);
     },
-    close() {
-      this.drawer.classList.remove('open');
-    },
+    close() { this.drawer.classList.remove('open'); },
     toggle() {
       if (this.drawer.classList.contains('open')) this.close();
       else this.open();
@@ -580,19 +732,20 @@
   };
 
   // ═══════════════════════════════════════════════════════════════════════════
-  // PART 2: AI VOICE — PER-FIELD ASK -> FILL -> READ-BACK CONFIRM -> NEXT
-  //         -> FINAL CHECK ALL & CONFIRM
+  // PART 2: AI VOICE — PER-FIELD ASK -> VNPT STT -> FILL -> READ-BACK CONFIRM
+  //         -> NEXT -> FINAL CHECK ALL & CONFIRM
   // ═══════════════════════════════════════════════════════════════════════════
   const VoiceAssistant = {
     panel: null,
     bodyEl: null,
+    micSelectEl: null,
+    selectedDeviceId: '',
     recognition: null,
     activeAudio: null,
     micStream: null,
     audioCtx: null,
     meterRaf: null,
-    mediaRecorder: null,
-    recordedChunks: [],
+    _wavStopFn: null,
     vnptSttLive: false,
     isRunning: false,
     isListening: false,
@@ -601,6 +754,9 @@
     currentIndex: 0,
     singleEditReturnToFinal: false,
     activeForm: null,
+
+    // Expose pure helpers for automated testing
+    _helpers: { normalizeSpokenValue, parseVietnameseDate, classifyConfirmIntent, titleCaseVietnamese, stripNameFiller, vnWordsToDigits, validateFieldHint },
 
     async checkVnptVoiceStatus() {
       try {
@@ -611,131 +767,66 @@
       }
     },
 
-    async ensureMicAccess() {
-      if (this.micStream && this.micStream.active) return { ok: true, stream: this.micStream };
+    async populateMicDevices() {
+      if (!navigator.mediaDevices?.enumerateDevices || !this.micSelectEl) return;
+      try {
+        const devices = await navigator.mediaDevices.enumerateDevices();
+        const mics = devices.filter((d) => d.kind === 'audioinput');
+        if (!mics.length) return;
+        const saved = localStorage.getItem('leco_voice_mic_id') || '';
+        const current = this.selectedDeviceId || saved;
+        this.micSelectEl.innerHTML = mics.map((m, idx) => {
+          const label = m.label || `Microphone ${idx + 1}`;
+          const sel = m.deviceId === current ? 'selected' : '';
+          return `<option value="${escHtml(m.deviceId)}" ${sel}>${escHtml(label)}</option>`;
+        }).join('');
+        if (current && mics.some((m) => m.deviceId === current)) {
+          this.selectedDeviceId = current;
+        }
+      } catch (_) { /* ignore */ }
+    },
+
+    async ensureMicAccess(forceRestart = false) {
+      if (!forceRestart && this.micStream && this.micStream.active) {
+        return { ok: true, stream: this.micStream };
+      }
+      if (forceRestart) this.releaseMicStream();
       if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-        return { ok: false, reason: 'Trình duyệt chưa hỗ trợ truy cập Micro (getUserMedia). Hãy mở trên Chrome/Edge tại http://localhost:3000.' };
+        return { ok: false, reason: 'Trình duyệt chưa hỗ trợ truy cập Micro (getUserMedia). Hãy mở trên Chrome/Edge tại http://localhost:3000 hoặc HTTPS.' };
+      }
+      const audioConstraints = {
+        echoCancellation: true,
+        noiseSuppression: true,
+        autoGainControl: true,
+        channelCount: 1
+      };
+      if (this.selectedDeviceId) {
+        audioConstraints.deviceId = { exact: this.selectedDeviceId };
       }
       try {
-        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: audioConstraints });
         this.micStream = stream;
+        await this.populateMicDevices();
         return { ok: true, stream };
       } catch (err) {
-        return { ok: false, reason: 'Chưa cấp quyền Micro (' + (err.name || err.message) + '). Hãy bấm biểu tượng ổ khóa trên thanh địa chỉ để cho phép Micro.' };
+        // Fallback without exact deviceId if previously saved device was unplugged
+        if (this.selectedDeviceId) {
+          this.selectedDeviceId = '';
+          localStorage.removeItem('leco_voice_mic_id');
+          try {
+            const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+            this.micStream = stream;
+            await this.populateMicDevices();
+            return { ok: true, stream };
+          } catch (e2) {
+            return { ok: false, reason: 'Chưa cấp quyền Micro (' + (e2.name || e2.message) + '). Hãy bấm biểu tượng ổ khóa trên thanh địa chỉ để Cho phép Micro.' };
+          }
+        }
+        return { ok: false, reason: 'Chưa cấp quyền Micro (' + (err.name || err.message) + '). Hãy bấm biểu tượng ổ khóa trên thanh địa chỉ để Cho phép Micro.' };
       }
     },
 
-    startMicLevelMeter() {
-      this.stopMicLevelMeter();
-      if (!this.micStream || !this.micStream.active) return;
-      try {
-        const AC = window.AudioContext || window.webkitAudioContext;
-        if (!AC) return;
-        const ctx = new AC();
-        const src = ctx.createMediaStreamSource(this.micStream);
-        const analyser = ctx.createAnalyser();
-        analyser.fftSize = 256;
-        src.connect(analyser);
-        this.audioCtx = ctx;
-        const data = new Uint8Array(analyser.frequencyBinCount);
-        const tick = () => {
-          if (!this.isListening) return;
-          analyser.getByteFrequencyData(data);
-          let sum = 0;
-          for (let i = 0; i < data.length; i++) sum += data[i];
-          const avg = sum / data.length;
-          const pct = Math.min(100, Math.max(5, Math.round(avg * 2.2)));
-          const bar = document.getElementById('lecoVoiceMeterFill');
-          if (bar) bar.style.width = pct + '%';
-          this.meterRaf = requestAnimationFrame(tick);
-        };
-        this.meterRaf = requestAnimationFrame(tick);
-      } catch (_) { /* ignore meter errors */ }
-    },
-
-    stopMicLevelMeter() {
-      if (this.meterRaf) {
-        cancelAnimationFrame(this.meterRaf);
-        this.meterRaf = null;
-      }
-      if (this.audioCtx) {
-        try { this.audioCtx.close(); } catch (_) {}
-        this.audioCtx = null;
-      }
-      const bar = document.getElementById('lecoVoiceMeterFill');
-      if (bar) bar.style.width = '4%';
-    },
-
-    releaseMicStream() {
-      this.stopMicLevelMeter();
-      if (this.micStream) {
-        try { this.micStream.getTracks().forEach((t) => t.stop()); } catch (_) {}
-        this.micStream = null;
-      }
-    },
-
-    ensurePanel() {
-      if (this.panel) return;
-      const p = document.createElement('aside');
-      p.id = 'lecoVoicePanel';
-      p.className = 'leco-voice-panel';
-      p.setAttribute('aria-label', 'AI Voice hỗ trợ điền hồ sơ đăng ký kinh doanh');
-      p.innerHTML = `
-        <div class="leco-voice-head">
-          <div style="display:flex;align-items:center;gap:10px;">
-            <div style="width:36px;height:36px;border-radius:11px;background:rgba(255,255,255,0.18);display:flex;align-items:center;justify-content:center;">${SVG_MIC}</div>
-            <div>
-              <div style="font-weight:800;font-size:0.9rem;">AI Voice — Điền Hồ Sơ Tự Động</div>
-              <div style="font-size:0.71rem;color:#fde68a;">VNPT SmartVoice • Hỏi &amp; xác nhận từng mục</div>
-            </div>
-          </div>
-          <button type="button" class="leco-aibot-iconbtn" id="lecoVoiceCloseBtn" title="Đóng">${SVG_CLOSE}</button>
-        </div>
-        <div class="leco-voice-body" id="lecoVoiceBody"></div>
-      `;
-      document.body.appendChild(p);
-      this.panel = p;
-      this.bodyEl = p.querySelector('#lecoVoiceBody');
-      p.querySelector('#lecoVoiceCloseBtn').addEventListener('click', () => this.stop());
-    },
-
-    discoverFormAndFields() {
-      const targetForm = document.querySelector('#merchantRegForm')
-        || document.querySelector('#mShopModal.show #mShopForm');
-      if (!targetForm || targetForm.offsetParent === null) return { form: null, fields: [] };
-
-      const controls = Array.from(targetForm.querySelectorAll('input, textarea, select')).filter((el) => {
-        if (el.disabled || el.readOnly) return false;
-        if (el.dataset.voiceSkip === '1') return false;
-        if (el.closest('.section2-locked')) return false;
-        if (el.offsetParent === null) return false;
-        const t = (el.type || '').toLowerCase();
-        if (['hidden', 'submit', 'button', 'file', 'checkbox', 'radio', 'password'].includes(t)) return false;
-        return true;
-      });
-
-      const fields = controls.map((el, idx) => {
-        const parentLb = el.closest('.col-md-6, .col-12, .col-6, .mb-3, div')?.querySelector('label');
-        let label = el.dataset.voiceLabel || (parentLb ? parentLb.textContent.trim() : '') || el.placeholder || el.name || `Mục ${idx + 1}`;
-        label = label.replace(/\s*\*\s*$/, '').trim();
-        const rawType = (el.tagName === 'SELECT') ? 'select' : (el.type || 'text').toLowerCase();
-        let voiceType = el.dataset.voiceType || rawType;
-        if (/id_card|cccd|cmnd/i.test(el.name || '')) voiceType = 'id_card';
-        if (/phone|sdt/i.test(el.name || '')) voiceType = 'phone';
-        if (/email/i.test(el.name || '')) voiceType = 'email';
-        return { el, name: el.name || el.id || `field_${idx}`, label, type: rawType, voiceType };
-      });
-
-      return { form: targetForm, fields };
-    },
-
-    clearFieldHighlights() {
-      document.querySelectorAll('.leco-voice-active-field, .leco-voice-verified-field').forEach((el) => {
-        el.classList.remove('leco-voice-active-field', 'leco-voice-verified-field');
-      });
-    },
-
-    // Encode Float32 PCM chunks -> 16kHz Mono 16-bit PCM WAV Blob (with auto-gain for quiet laptop mics)
+    // Encode Float32 PCM chunks -> trimmed 16kHz Mono 16-bit PCM WAV Blob + Auto-Gain
     encodeWav16kMono(chunks, sourceSampleRate) {
       let totalLen = 0;
       for (const c of chunks) totalLen += c.length;
@@ -743,28 +834,64 @@
       let offset = 0;
       for (const c of chunks) { merged.set(c, offset); offset += c.length; }
 
+      const sr = sourceSampleRate || 48000;
+      // Find absolute peak & robust 99th-percentile speech peak (immune to single-sample mouse clicks)
+      let peak = 0;
+      for (let i = 0; i < merged.length; i++) {
+        const a = Math.abs(merged[i]);
+        if (a > peak) peak = a;
+      }
+      let p99 = peak;
+      if (merged.length > 200) {
+        const step = Math.max(1, Math.floor(merged.length / 2400));
+        const mags = [];
+        for (let i = 0; i < merged.length; i += step) mags.push(Math.abs(merged[i]));
+        mags.sort((a, b) => a - b);
+        const robust = mags[Math.min(mags.length - 1, Math.floor(mags.length * 0.99))] || peak;
+        if (robust > 0.0015) p99 = robust;
+      }
+
+      // Trim excess dead silence at start/end using robust p99 (keeping 300ms padding around speech)
+      let sliceStart = 0;
+      let sliceEnd = merged.length;
+      if (p99 > 0.004) {
+        const trimThresh = Math.max(0.003, p99 * 0.12);
+        let firstActive = 0;
+        let lastActive = merged.length - 1;
+        for (let i = 0; i < merged.length; i++) {
+          if (Math.abs(merged[i]) > trimThresh) { firstActive = i; break; }
+        }
+        for (let i = merged.length - 1; i >= firstActive; i--) {
+          if (Math.abs(merged[i]) > trimThresh) { lastActive = i; break; }
+        }
+        const pad = Math.round(sr * 0.30);
+        sliceStart = Math.max(0, firstActive - pad);
+        sliceEnd = Math.min(merged.length, lastActive + pad);
+        if (sliceEnd - sliceStart < Math.round(sr * 0.35)) {
+          sliceStart = 0;
+          sliceEnd = merged.length;
+        }
+      }
+      const trimmed = merged.subarray(sliceStart, sliceEnd);
+
+      // Resample to exact 16,000 Hz Mono
       const targetRate = 16000;
-      let samples = merged;
-      if (sourceSampleRate && sourceSampleRate !== targetRate) {
-        const ratio = sourceSampleRate / targetRate;
-        const newLen = Math.max(1, Math.round(merged.length / ratio));
+      let samples = trimmed;
+      if (sr !== targetRate) {
+        const ratio = sr / targetRate;
+        const newLen = Math.max(1, Math.round(trimmed.length / ratio));
         samples = new Float32Array(newLen);
         for (let i = 0; i < newLen; i++) {
           const srcIdx = i * ratio;
           const lo = Math.floor(srcIdx);
-          const hi = Math.min(merged.length - 1, lo + 1);
+          const hi = Math.min(trimmed.length - 1, lo + 1);
           const frac = srcIdx - lo;
-          samples[i] = merged[lo] * (1 - frac) + merged[hi] * frac;
+          samples[i] = trimmed[lo] * (1 - frac) + trimmed[hi] * frac;
         }
       }
 
-      // Compute peak amplitude & apply safe auto-gain normalization (helps quiet laptop/headset mics!)
-      let peak = 0;
-      for (let i = 0; i < samples.length; i++) {
-        const a = Math.abs(samples[i]);
-        if (a > peak) peak = a;
-      }
-      const gain = (peak > 0.002 && peak < 0.65) ? Math.min(18, 0.72 / peak) : 1;
+      // Safe Robust Auto-Gain normalization so quiet laptop/headset mics sound crisp for VNPT STT
+      const gain = (p99 > 0.0015 && p99 < 0.68) ? Math.min(20, 0.72 / p99) : 1;
 
       const buffer = new ArrayBuffer(44 + samples.length * 2);
       const view = new DataView(buffer);
@@ -788,7 +915,7 @@
         view.setInt16(pos, s < 0 ? s * 0x8000 : s * 0x7fff, true);
         pos += 2;
       }
-      return { blob: new Blob([buffer], { type: 'audio/wav' }), peak, durationSec: samples.length / targetRate };
+      return { blob: new Blob([buffer], { type: 'audio/wav' }), peak, gain, durationSec: samples.length / targetRate };
     },
 
     stopWavCapture(deliver = false) {
@@ -796,6 +923,23 @@
         const fn = this._wavStopFn;
         this._wavStopFn = null;
         fn(deliver);
+      }
+    },
+
+    stopMicLevelMeter() {
+      if (this.meterRaf) { cancelAnimationFrame(this.meterRaf); this.meterRaf = null; }
+      if (this.audioCtx) { try { this.audioCtx.close(); } catch (_) {} this.audioCtx = null; }
+      const bar = document.getElementById('lecoVoiceMeterFill');
+      if (bar) bar.style.width = '4%';
+      const pctEl = document.getElementById('lecoVoiceMeterPct');
+      if (pctEl) pctEl.textContent = '0%';
+    },
+
+    releaseMicStream() {
+      this.stopMicLevelMeter();
+      if (this.micStream) {
+        try { this.micStream.getTracks().forEach((t) => t.stop()); } catch (_) {}
+        this.micStream = null;
       }
     },
 
@@ -815,17 +959,195 @@
         } catch (_) {}
         this.recognition = null;
       }
-      if (this.mediaRecorder && this.mediaRecorder.state !== 'inactive') {
-        try { this.mediaRecorder.stop(); } catch (_) {}
-      }
-      this.mediaRecorder = null;
-      this.recordedChunks = [];
       this.isListening = false;
       this.stopMicLevelMeter();
       SmartBotUI.voiceFab?.classList.remove('is-listening');
     },
 
-    async speak(text) {
+    ensurePanel() {
+      if (this.panel) return;
+      const p = document.createElement('aside');
+      p.id = 'lecoVoicePanel';
+      p.className = 'leco-voice-panel';
+      p.setAttribute('aria-label', 'AI Voice hỗ trợ điền hồ sơ đăng ký kinh doanh');
+      p.innerHTML = `
+        <div class="leco-voice-head">
+          <div style="display:flex;align-items:center;gap:10px;">
+            <div style="width:36px;height:36px;border-radius:11px;background:rgba(255,255,255,0.18);display:flex;align-items:center;justify-content:center;">${SVG_MIC}</div>
+            <div>
+              <div style="font-weight:800;font-size:0.89rem;">AI Voice — Điền Hồ Sơ Tự Động</div>
+              <div style="font-size:0.7rem;color:#fde68a;">VNPT SmartVoice LIVE • Hỏi &amp; xác nhận từng mục</div>
+            </div>
+          </div>
+          <button type="button" class="leco-aibot-iconbtn" id="lecoVoiceCloseBtn" title="Đóng">${SVG_CLOSE}</button>
+        </div>
+        <div class="leco-voice-micbar">
+          <span style="white-space:nowrap;font-weight:700;">🎙️ Micro:</span>
+          <select id="lecoVoiceMicSelect" title="Chọn thiết bị Micro trên máy tính">
+            <option value="">Micro mặc định của máy</option>
+          </select>
+          <button type="button" class="leco-voice-mictest-btn" id="lecoVoiceMicTestBtn" title="Thu thử 2,8 giây và gửi VNPT STT để kiểm tra Micro">🧪 Thử Mic</button>
+        </div>
+        <div class="leco-voice-mictest-banner" id="lecoVoiceMicTestBanner"></div>
+        <div class="leco-voice-body" id="lecoVoiceBody"></div>
+      `;
+      document.body.appendChild(p);
+      this.panel = p;
+      this.bodyEl = p.querySelector('#lecoVoiceBody');
+      this.micSelectEl = p.querySelector('#lecoVoiceMicSelect');
+      this.micTestBtn = p.querySelector('#lecoVoiceMicTestBtn');
+      this.micTestBanner = p.querySelector('#lecoVoiceMicTestBanner');
+      p.querySelector('#lecoVoiceCloseBtn').addEventListener('click', () => this.stop());
+      this.micTestBtn.addEventListener('click', () => this.runMicQuickTest());
+      this.micSelectEl.addEventListener('change', async () => {
+        this.selectedDeviceId = this.micSelectEl.value || '';
+        localStorage.setItem('leco_voice_mic_id', this.selectedDeviceId);
+        if (this.micTestBanner) this.micTestBanner.classList.remove('show');
+        this.stopAudioAndMic();
+        await this.ensureMicAccess(true);
+        if (this.stage === 'ask_field') this.askField();
+        else if (this.stage === 'confirm_field') this.confirmSingleField(this.fields[this.currentIndex]?.el?.value || '');
+        else if (this.stage === 'final_check') this.startFinalCheck();
+      });
+    },
+
+    async runMicQuickTest() {
+      if (!this.micTestBanner || !this.micTestBtn) return;
+      this.stopAudioAndMic();
+      this.micTestBtn.disabled = true;
+      this.micTestBtn.textContent = '⏳ Đang thu...';
+      this.micTestBanner.className = 'leco-voice-mictest-banner warn show';
+      this.micTestBanner.textContent = '🎙️ Hãy nói thử "Xin chào" trong 2,8 giây để kiểm tra Micro + VNPT SmartVoice...';
+
+      const mic = await this.ensureMicAccess();
+      if (!mic.ok) {
+        this.micTestBtn.disabled = false;
+        this.micTestBtn.textContent = '🧪 Thử Mic';
+        this.micTestBanner.textContent = '⚠️ ' + mic.reason;
+        return;
+      }
+
+      try {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        const ctx = new AC();
+        if (ctx.state === 'suspended') await ctx.resume();
+        const captureRate = ctx.sampleRate || 48000;
+        const src = ctx.createMediaStreamSource(mic.stream);
+        const proc = ctx.createScriptProcessor(4096, 1, 1);
+        const zeroGain = ctx.createGain();
+        zeroGain.gain.value = 0;
+        const chunks = [];
+        let maxPct = 0;
+
+        proc.onaudioprocess = (ev) => {
+          const ch = ev.inputBuffer.getChannelData(0);
+          chunks.push(new Float32Array(ch));
+          let sumSq = 0;
+          for (let i = 0; i < ch.length; i++) sumSq += ch[i] * ch[i];
+          const pct = Math.min(100, Math.max(2, Math.round(Math.sqrt(sumSq / ch.length) * 550)));
+          if (pct > maxPct) maxPct = pct;
+          const bar = document.getElementById('lecoVoiceMeterFill');
+          if (bar) bar.style.width = pct + '%';
+          const pctEl = document.getElementById('lecoVoiceMeterPct');
+          if (pctEl) pctEl.textContent = pct + '%';
+        };
+        src.connect(proc);
+        proc.connect(zeroGain);
+        zeroGain.connect(ctx.destination);
+
+        await new Promise((r) => setTimeout(r, 2800));
+        try { proc.disconnect(); zeroGain.disconnect(); src.disconnect(); ctx.close(); } catch (_) {}
+
+        const encoded = this.encodeWav16kMono(chunks, captureRate);
+        if (encoded.peak < 0.0012) {
+          this.micTestBanner.className = 'leco-voice-mictest-banner warn show';
+          this.micTestBanner.textContent = '⚠️ Micro đang 0% (không có tín hiệu)! Hãy chọn thiết bị Micro khác ở ô trên hoặc kiểm tra nút tắt tiếng Windows.';
+        } else {
+          this.micTestBanner.textContent = `🔄 Đã thu tín hiệu (mức ${Math.round(encoded.peak * 100)}%, max ${maxPct}%) — đang kiểm tra VNPT STT...`;
+          const b64 = await new Promise((resolve) => {
+            const reader = new FileReader();
+            reader.onloadend = () => resolve(String(reader.result || '').split(',')[1] || '');
+            reader.readAsDataURL(encoded.blob);
+          });
+          const stt = await fetch('/api/ai/smartvoice/stt', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ audio_base64: b64, mime_type: 'audio/wav' })
+          }).then((r) => r.json());
+          if (stt.success && stt.transcript && stt.transcript.trim()) {
+            this.micTestBanner.className = 'leco-voice-mictest-banner show';
+            this.micTestBanner.innerHTML = `✅ Micro hoạt động tốt (mức ${Math.round(encoded.peak * 100)}%) — VNPT nghe: "<strong>${escHtml(stt.transcript.trim())}</strong>". Bấm <strong>Nói lại</strong> để tiếp tục!`;
+          } else {
+            this.micTestBanner.className = 'leco-voice-mictest-banner warn show';
+            this.micTestBanner.textContent = `⚠️ Micro có tín hiệu (${Math.round(encoded.peak * 100)}%) nhưng chưa tách được chữ — hãy nói to rõ gần micro hơn!`;
+          }
+        }
+      } catch (err) {
+        this.micTestBanner.className = 'leco-voice-mictest-banner warn show';
+        this.micTestBanner.textContent = '⚠️ Lỗi kiểm tra Micro: ' + err.message;
+      } finally {
+        this.micTestBtn.disabled = false;
+        this.micTestBtn.textContent = '🧪 Thử Mic';
+      }
+    },
+
+    renderMicMeterHtml() {
+      return `
+        <div class="leco-voice-meter-wrap">
+          <span>🎙️ Tín hiệu Micro:</span>
+          <div class="leco-voice-meter-track"><div class="leco-voice-meter-fill" id="lecoVoiceMeterFill"></div></div>
+          <span id="lecoVoiceMeterPct" style="min-width:30px;text-align:right;">0%</span>
+        </div>
+      `;
+    },
+
+    discoverFormAndFields() {
+      const targetForm = document.querySelector('#merchantRegForm')
+        || document.querySelector('#mShopModal.show #mShopForm');
+      if (!targetForm || targetForm.offsetParent === null) return { form: null, fields: [] };
+
+      const controls = Array.from(targetForm.querySelectorAll('input, textarea, select')).filter((el) => {
+        if (el.disabled || el.readOnly) return false;
+        if (el.dataset.voiceSkip === '1') return false;
+        if (el.closest('.section2-locked')) return false;
+        if (el.offsetParent === null) return false;
+        const t = (el.type || '').toLowerCase();
+        if (['hidden', 'submit', 'button', 'file', 'checkbox', 'radio', 'password'].includes(t)) return false;
+        return true;
+      });
+
+      const fields = controls.map((el, idx) => {
+        const parentLb = el.closest('.col-md-6, .col-md-4, .col-12, .col-6, .mb-3, div')?.querySelector('label');
+        let label = el.dataset.voiceLabel || (parentLb ? parentLb.textContent.trim() : '') || el.placeholder || el.name || `Mục ${idx + 1}`;
+        label = label.replace(/\s*\*\s*$/, '').trim();
+        const rawType = (el.tagName === 'SELECT') ? 'select' : (el.type || 'text').toLowerCase();
+        let voiceType = el.dataset.voiceType || rawType;
+        if (/id_card|cccd|cmnd/i.test(el.name || '')) voiceType = 'id_card';
+        if (/phone|sdt/i.test(el.name || '')) voiceType = 'phone';
+        if (/email/i.test(el.name || '')) voiceType = 'email';
+        return { el, name: el.name || el.id || `field_${idx}`, label, type: rawType, voiceType };
+      });
+
+      return { form: targetForm, fields };
+    },
+
+    clearFieldHighlights() {
+      document.querySelectorAll('.leco-voice-active-field, .leco-voice-verified-field').forEach((el) => {
+        el.classList.remove('leco-voice-active-field', 'leco-voice-verified-field');
+      });
+    },
+
+    // Silently warm VNPT TTS cache for the next prompt while user is answering
+    prefetchTts(text) {
+      if (!text) return;
+      fetch('/api/ai/smartvoice/tts', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ text })
+      }).catch(() => {});
+    },
+
+    async speak(text, { forcePlay = false } = {}) {
       this.stopAudioAndMic();
       try {
         const res = await fetch('/api/ai/smartvoice/tts', {
@@ -833,22 +1155,27 @@
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ text })
         }).then((r) => r.json());
+        if (!forcePlay && !this.isRunning) return;
         if (res && res.mode === 'live' && (res.audioBase64 || res.audioUrl)) {
           await new Promise((resolve) => {
+            let doneFlag = false;
+            const done = () => { if (!doneFlag) { doneFlag = true; resolve(); } };
             const src = res.audioBase64
               ? `data:${res.mimeType || 'audio/wav'};base64,${res.audioBase64}`
               : res.audioUrl;
             const audio = new Audio(src);
             this.activeAudio = audio;
-            audio.onended = resolve;
-            audio.onerror = resolve;
-            audio.play().catch(resolve);
+            audio.onended = done;
+            audio.onerror = done;
+            // Safety cap so playback never hangs forever
+            setTimeout(done, 18000);
+            audio.play().catch(done);
           });
           return;
         }
       } catch (_) { /* fall back to Web Speech TTS */ }
 
-      if (!('speechSynthesis' in window)) return;
+      if (!('speechSynthesis' in window) || (!forcePlay && !this.isRunning)) return;
       await new Promise((resolve) => {
         let settled = false;
         const done = () => { if (!settled) { settled = true; resolve(); } };
@@ -865,19 +1192,18 @@
       });
     },
 
-    async listenOnce({ onInterim, onFinal, onUnsupported, maxMs = 7000 }) {
-      // 1. Ensure microphone permission
+    async listenOnce({ onInterim, onFinal, onUnsupported, maxMs = 8500, silenceHoldMs = 1750 }) {
       const mic = await this.ensureMicAccess();
       if (!mic.ok) {
         if (onUnsupported) onUnsupported(mic.reason);
         return;
       }
 
-      // Small delay after TTS so Windows speaker echo fades before recording starts
-      await new Promise((r) => setTimeout(r, 450));
+      // Let speaker echo fade cleanly before recording starts
+      await new Promise((r) => setTimeout(r, 420));
       if (!this.isRunning) return;
 
-      // 2. LIVE VNPT SmartVoice STT (16kHz Mono PCM WAV + Adaptive VAD + Auto-Gain -> works on ALL browsers!)
+      // 1. LIVE VNPT SmartVoice STT (16kHz Mono PCM WAV + Trim + Auto-Gain + Adaptive VAD)
       if (this.vnptSttLive) {
         try {
           const AC = window.AudioContext || window.webkitAudioContext;
@@ -903,7 +1229,7 @@
             SmartBotUI.voiceFab?.classList.add('is-listening');
             const stopBtn = document.getElementById('lecoVoiceStopNowBtn');
             if (stopBtn) stopBtn.style.display = 'inline-flex';
-            if (onInterim) onInterim('🎙️ Sẵn sàng nghe (VNPT SmartVoice)! Mời bạn đọc rồi bấm "⏹️ Xong — Ghi ngay" hoặc dừng 1.8 giây.');
+            if (onInterim) onInterim('🎙️ Sẵn sàng nghe (VNPT SmartVoice)! Mời bạn đọc rồi bấm "⏹️ Xong — Gửi ngay" hoặc ngừng 1,7 giây.');
 
             const finishCapture = async (shouldSend) => {
               if (stopped) return;
@@ -915,16 +1241,18 @@
               try { proc.disconnect(); zeroGain.disconnect(); src.disconnect(); ctx.close(); } catch (_) {}
               const bar = document.getElementById('lecoVoiceMeterFill');
               if (bar) bar.style.width = '4%';
+              const pctEl = document.getElementById('lecoVoiceMeterPct');
+              if (pctEl) pctEl.textContent = '0%';
 
               if (!shouldSend || !this.isRunning) return;
               if (!pcmChunks.length) {
-                if (onUnsupported) onUnsupported('Chưa thu được tín hiệu âm thanh từ Micro. Kiểm tra Micro Windows rồi bấm "Nói lại".');
+                if (onUnsupported) onUnsupported('Chưa thu được dữ liệu âm thanh từ Micro. Hãy thử đổi thiết bị Micro ở thanh phía trên rồi bấm "Nói lại".');
                 return;
               }
 
               const encoded = this.encodeWav16kMono(pcmChunks, captureRate);
-              if (encoded.peak < 0.0015) {
-                if (onUnsupported) onUnsupported('Micro đang không có tín hiệu (âm lượng = 0%). Hãy kiểm tra xem Micro trên máy tính có bị tắt/Mute hoặc chọn nhầm thiết bị thu âm không, rồi bấm "Nói lại"!');
+              if (encoded.peak < 0.0012) {
+                if (onUnsupported) onUnsupported('Micro đang không có tín hiệu (âm lượng 0%). Hãy chọn đúng thiết bị Micro ở mục "🎙️ Micro" phía trên hoặc kiểm tra nút tắt tiếng trên máy tính rồi bấm "Nói lại"!');
                 return;
               }
 
@@ -945,8 +1273,10 @@
                 if (stt.success && stt.transcript && stt.transcript.trim()) {
                   if (onFinal) onFinal(stt.transcript.trim());
                 } else {
-                  const detail = stt.error ? ` (${stt.error})` : ` (đã thu ${encoded.durationSec.toFixed(1)}s, mức mic ${Math.round(encoded.peak * 100)}%)`;
-                  if (onUnsupported) onUnsupported('VNPT SmartVoice chưa tách được chữ' + detail + '. Hãy nói to rõ gần micro rồi bấm "⏹️ Xong — Ghi ngay", hoặc gõ nhanh vào ô bên dưới.');
+                  const detail = stt.error
+                    ? ` (${stt.error})`
+                    : ` (đã thu ${encoded.durationSec.toFixed(1)}s, mức mic ${Math.round(encoded.peak * 100)}%)`;
+                  if (onUnsupported) onUnsupported('VNPT SmartVoice chưa tách được chữ' + detail + '. Hãy nói to rõ gần micro rồi bấm "⏹️ Xong — Gửi ngay", hoặc gõ nhanh vào ô bên dưới.');
                 }
               } catch (err) {
                 if (onUnsupported) onUnsupported('Lỗi gọi VNPT SmartVoice STT: ' + err.message);
@@ -966,27 +1296,37 @@
               const pct = Math.min(100, Math.max(4, Math.round(rms * 550)));
               const bar = document.getElementById('lecoVoiceMeterFill');
               if (bar) bar.style.width = pct + '%';
+              const pctEl = document.getElementById('lecoVoiceMeterPct');
+              if (pctEl) pctEl.textContent = pct + '%';
 
               const now = Date.now();
-              // Calibrate ambient noise floor during first 350ms
-              if (now - startTs < 350) {
-                noiseSamples++;
-                noiseFloor = ((noiseFloor * (noiseSamples - 1)) + rms) / noiseSamples;
+              if (now - startTs < 280) {
+                // Only update ambient noise floor with quiet frames (never let immediate human speech poison calibration)
+                if (rms < 0.03) {
+                  noiseSamples++;
+                  noiseFloor = Math.min(0.018, ((noiseFloor * (noiseSamples - 1)) + rms) / noiseSamples);
+                } else {
+                  speechFrames++;
+                  if (speechFrames >= 2) {
+                    heardSpeech = true;
+                    lastVoiceTs = now;
+                    if (onInterim) onInterim('🎙️ Đang thu giọng bạn... Nói xong bấm "⏹️ Xong — Gửi ngay" hoặc ngừng 1,7 giây!');
+                  }
+                }
                 return;
               }
 
-              const threshold = Math.max(0.012, noiseFloor * 2.4);
+              const threshold = Math.max(0.011, Math.min(0.042, noiseFloor * 2.2));
               if (rms > threshold) {
                 speechFrames++;
                 if (speechFrames >= 2) {
                   heardSpeech = true;
                   lastVoiceTs = now;
-                  if (onInterim) onInterim('🎙️ Đang nghe giọng bạn... Nói xong bấm "⏹️ Xong — Ghi ngay" hoặc im lặng 1.8 giây!');
+                  if (onInterim) onInterim('🎙️ Đang thu giọng bạn... Nói xong bấm "⏹️ Xong — Gửi ngay" hoặc ngừng 1,7 giây!');
                 }
               }
 
-              // Auto-stop 1.8s after user finishes speaking, or after maxMs (8.5s)
-              if ((heardSpeech && now - lastVoiceTs > 1800) || (now - startTs > Math.max(maxMs, 8500))) {
+              if ((heardSpeech && now - lastVoiceTs > silenceHoldMs) || (now - startTs > maxMs)) {
                 finishCapture(true);
               }
             };
@@ -996,36 +1336,24 @@
             zeroGain.connect(ctx.destination);
             return;
           }
-        } catch (_) { /* fall through to browser Web Speech API */ }
+        } catch (_) { /* fall through */ }
       }
 
-      // 3. Browser Web Speech API (Chrome / Edge desktop)
+      // 2. Fallback: Browser Web Speech API (only if VNPT STT is not configured)
       const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
       if (!SR) {
-        if (onUnsupported) onUnsupported('Trình duyệt này chưa có Web Speech API. Hãy mở link http://localhost:3000 bằng Google Chrome hoặc Microsoft Edge, hoặc dán VNPT_SMARTVOICE_STT_URL vào .env.');
+        if (onUnsupported) onUnsupported('Trình duyệt không hỗ trợ nhận diện giọng nói. Vui lòng nhập nhanh vào ô bên dưới.');
         return;
       }
-
-      // Small delay so Windows audio output finishes cleanly after TTS
-      await new Promise((r) => setTimeout(r, 280));
-      if (!this.isRunning) return;
-
       try {
         const rec = new SR();
         rec.lang = 'vi-VN';
         rec.interimResults = true;
         rec.continuous = false;
-        rec.maxAlternatives = 3;
         this.recognition = rec;
         this.isListening = true;
         SmartBotUI.voiceFab?.classList.add('is-listening');
-        this.startMicLevelMeter();
-
-        let finalTranscript = '';
-        let latestTranscript = '';
-        let delivered = false;
-        let hadError = false;
-
+        let finalTranscript = '', latestTranscript = '', delivered = false;
         rec.onresult = (event) => {
           let interim = '';
           for (let i = event.resultIndex; i < event.results.length; i++) {
@@ -1041,43 +1369,19 @@
             if (onFinal) onFinal(finalTranscript.trim());
           }
         };
-
         rec.onerror = (ev) => {
-          hadError = true;
           this.isListening = false;
-          this.stopMicLevelMeter();
           SmartBotUI.voiceFab?.classList.remove('is-listening');
-          const code = ev.error || 'unknown';
-          if (code === 'not-allowed' || code === 'service-not-allowed') {
-            if (onUnsupported) onUnsupported('Chưa cấp quyền Micro trên trình duyệt. Hãy bấm biểu tượng ổ khóa trên thanh địa chỉ → Cho phép Microphone.');
-          } else if (code === 'network') {
-            if (onUnsupported) onUnsupported('Lỗi kết nối nhận diện giọng nói của trình duyệt tích hợp (network). Bạn hãy mở http://localhost:3000 bằng Google Chrome / Microsoft Edge ngoài Windows để nói trực tiếp bằng micro, hoặc dán VNPT_SMARTVOICE_STT_URL vào .env!');
-          } else if (code === 'audio-capture') {
-            if (onUnsupported) onUnsupported('Không tìm thấy thiết bị Micro trên máy tính. Vui lòng cắm/bật Micro hoặc gõ nhanh vào ô bên dưới.');
-          } else if (code === 'no-speech') {
-            if (onUnsupported) onUnsupported('Chưa nghe thấy giọng nói. Hãy đọc gần micro rồi bấm "Nói lại" (thanh âm lượng ở trên sẽ nhảy khi micro nhận tiếng).');
-          } else if (code !== 'aborted') {
-            if (onUnsupported) onUnsupported('Lỗi nhận diện giọng nói (' + code + '). Hãy thử mở bằng Google Chrome/Edge hoặc nhập nhanh bên dưới.');
-          }
+          if (ev.error !== 'aborted' && onUnsupported) onUnsupported('Lỗi nhận diện giọng nói (' + ev.error + ').');
         };
-
         rec.onend = () => {
           this.isListening = false;
-          this.stopMicLevelMeter();
           SmartBotUI.voiceFab?.classList.remove('is-listening');
-          const best = (finalTranscript.trim() || latestTranscript.trim());
-          if (!delivered && best && onFinal) {
-            delivered = true;
-            onFinal(best);
-          } else if (!delivered && !hadError && this.isRunning) {
-            if (onUnsupported) onUnsupported('Chưa ghi nhận được lời nói. Hãy kiểm tra thanh âm lượng micro rồi bấm "Nói lại" hoặc gõ nhanh vào ô bên dưới.');
-          }
+          const best = finalTranscript.trim() || latestTranscript.trim();
+          if (!delivered && best && onFinal) { delivered = true; onFinal(best); }
         };
-
         rec.start();
       } catch (err) {
-        this.isListening = false;
-        this.stopMicLevelMeter();
         if (onUnsupported) onUnsupported('Không khởi động được nhận diện giọng nói: ' + err.message);
       }
     },
@@ -1088,7 +1392,6 @@
       this.stopAudioAndMic();
       this.clearFieldHighlights();
 
-      // Check VNPT SmartVoice LIVE status & request mic permission right inside user click gesture!
       await this.checkVnptVoiceStatus();
       await this.ensureMicAccess();
 
@@ -1135,6 +1438,11 @@
       field.el.classList.add('leco-voice-active-field');
       try { field.el.scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch (_) {}
 
+      // Pre-fetch NEXT field's VNPT TTS prompt in background for instant transition
+      if (this.fields[this.currentIndex + 1]) {
+        this.prefetchTts(buildNaturalQuestion(this.fields[this.currentIndex + 1]));
+      }
+
       const stepBars = this.fields.map((_, i) => {
         const cls = i < this.currentIndex ? 'done' : (i === this.currentIndex ? 'active' : '');
         return `<span class="${cls}"></span>`;
@@ -1159,16 +1467,13 @@
           </div>
         </div>
         <div class="leco-voice-transcript" id="lecoVoiceLiveText">🔊 AI đang hỏi: "${escHtml(question)}"</div>
-        <div class="leco-voice-meter-wrap">
-          <span>🎙️ Tín hiệu Micro:</span>
-          <div class="leco-voice-meter-track"><div class="leco-voice-meter-fill" id="lecoVoiceMeterFill"></div></div>
-        </div>
+        ${this.renderMicMeterHtml()}
         <div class="leco-voice-manual-row">
           <input type="text" id="lecoVoiceManualInp" value="${escHtml(field.el.value || '')}" placeholder="Hoặc gõ nhanh rồi bấm Ghi..." />
           <button type="button" class="leco-voice-btn leco-voice-btn--primary" id="lecoVoiceManualSave">Ghi vào ô</button>
         </div>
         <div style="display:flex;flex-wrap:wrap;gap:6px;">
-          <button type="button" class="leco-voice-btn leco-voice-btn--green" id="lecoVoiceStopNowBtn" style="display:none;">⏹️ Xong — Ghi ngay</button>
+          <button type="button" class="leco-voice-btn leco-voice-btn--green" id="lecoVoiceStopNowBtn" style="display:none;">⏹️ Xong — Gửi ngay</button>
           <button type="button" class="leco-voice-btn leco-voice-btn--warn" id="lecoVoiceListenAgain">🎙️ Nói lại</button>
           <button type="button" class="leco-voice-btn leco-voice-btn--soft" id="lecoVoiceSkip">Bỏ qua →</button>
         </div>
@@ -1180,11 +1485,16 @@
 
       const recordAndConfirmField = (rawText) => {
         const normalized = normalizeSpokenValue(rawText, field);
+        if (!normalized && field.voiceType === 'date') {
+          orb.className = 'leco-voice-orb';
+          liveBox.innerHTML = `⚠️ Nghe được "<strong>${escHtml(rawText)}</strong>" nhưng chưa tách được Ngày/Tháng/Năm. Mời bạn bấm <strong>Nói lại</strong> (VD: "ngày 15 tháng 8 năm 1995") hoặc gõ <code>15/08/1995</code> vào ô dưới!`;
+          return;
+        }
         field.el.value = normalized;
         field.el.dispatchEvent(new Event('input', { bubbles: true }));
         field.el.dispatchEvent(new Event('change', { bubbles: true }));
         this.stopAudioAndMic();
-        this.confirmSingleField(normalized);
+        this.confirmSingleField(normalized, rawText);
       };
 
       this.bodyEl.querySelector('#lecoVoiceManualSave').addEventListener('click', () => {
@@ -1215,7 +1525,9 @@
         orb.className = 'leco-voice-orb listening';
         liveBox.innerHTML = '🎙️ <strong>Đang lắng nghe...</strong> Mời bạn đọc câu trả lời.';
         this.listenOnce({
-          onInterim: (t) => { liveBox.innerHTML = `🎙️ Đang nghe: <strong>${escHtml(t)}</strong>`; },
+          maxMs: 8500,
+          silenceHoldMs: 1750,
+          onInterim: (t) => { liveBox.innerHTML = `🎙️ ${escHtml(t)}`; },
           onFinal: (t) => recordAndConfirmField(t),
           onUnsupported: (msg) => {
             orb.className = 'leco-voice-orb';
@@ -1224,10 +1536,7 @@
         });
       };
 
-      this.bodyEl.querySelector('#lecoVoiceStopNowBtn')?.addEventListener('click', () => {
-        this.stopWavCapture(true);
-      });
-
+      this.bodyEl.querySelector('#lecoVoiceStopNowBtn')?.addEventListener('click', () => this.stopWavCapture(true));
       this.bodyEl.querySelector('#lecoVoiceListenAgain').addEventListener('click', () => {
         this.stopAudioAndMic();
         startMic();
@@ -1239,7 +1548,7 @@
     },
 
     // STEP 2: Immediately read back THAT field -> user confirms "Đúng" (next) or "Sai" (re-record)
-    async confirmSingleField(filledValue) {
+    async confirmSingleField(filledValue, rawHeard = '') {
       if (!this.isRunning) return;
       this.stage = 'confirm_field';
       const field = this.fields[this.currentIndex];
@@ -1251,7 +1560,10 @@
 
       const displayVal = field.voiceType === 'select' && field.el.selectedOptions?.[0]
         ? field.el.selectedOptions[0].text
-        : filledValue;
+        : (field.voiceType === 'date' && /^\d{4}-\d{2}-\d{2}$/.test(filledValue)
+          ? filledValue.split('-').reverse().join('/')
+          : filledValue);
+      const warnHint = validateFieldHint(field, filledValue);
 
       this.bodyEl.innerHTML = `
         <div class="leco-voice-stepbar">${stepBars}</div>
@@ -1260,13 +1572,18 @@
           <span>Đọc lại để kiểm tra</span>
         </div>
         <div class="leco-voice-confirm-box">
-          <div style="font-size:0.74rem;color:#166534;font-weight:700;margin-bottom:3px;">Đã điền vào ô "${escHtml(field.label)}":</div>
-          <div style="font-size:1.02rem;font-weight:800;color:#0f172a;">${escHtml(displayVal)}</div>
+          <div style="font-size:0.73rem;color:#166534;font-weight:700;margin-bottom:3px;">Đã điền vào ô "${escHtml(field.label)}":</div>
+          <div style="font-size:1.03rem;font-weight:800;color:#0f172a;">${escHtml(displayVal)}</div>
+          ${rawHeard && rawHeard !== displayVal ? `<div style="font-size:0.7rem;color:#475569;margin-top:2px;">VNPT STT nghe: "${escHtml(rawHeard)}"</div>` : ''}
         </div>
+        ${warnHint ? `<div class="leco-voice-warn-note">⚠️ ${escHtml(warnHint)}</div>` : ''}
         <div class="leco-voice-transcript" id="lecoVoiceFieldConfirmStatus">🔊 Đang đọc lại cho bạn xác nhận...</div>
-        <div style="display:flex;gap:8px;flex-wrap:wrap;">
-          <button type="button" class="leco-voice-btn leco-voice-btn--green" id="lecoFieldYesBtn" style="flex:1;padding:10px 14px;">✓ Đúng — Tiếp theo</button>
-          <button type="button" class="leco-voice-btn leco-voice-btn--warn" id="lecoFieldNoBtn" style="padding:10px 14px;">↺ Sai — Đọc lại</button>
+        ${this.renderMicMeterHtml()}
+        <div style="display:flex;gap:6px;flex-wrap:wrap;">
+          <button type="button" class="leco-voice-btn leco-voice-btn--green" id="lecoFieldYesBtn" style="flex:1;padding:10px 12px;">✓ Đúng — Tiếp theo</button>
+          <button type="button" class="leco-voice-btn leco-voice-btn--warn" id="lecoFieldNoBtn" style="padding:10px 12px;">↺ Sai — Đọc lại</button>
+          <button type="button" class="leco-voice-btn leco-voice-btn--soft" id="lecoConfirmRetryVoiceBtn" style="display:none;width:100%;">🎙️ Nói lại "Đúng" hoặc "Sai"</button>
+          <button type="button" class="leco-voice-btn leco-voice-btn--primary" id="lecoVoiceStopNowBtn" style="display:none;width:100%;">⏹️ Đã nói "Đúng/Sai" — Gửi ngay</button>
         </div>
       `;
 
@@ -1290,6 +1607,7 @@
 
       this.bodyEl.querySelector('#lecoFieldYesBtn').addEventListener('click', goNext);
       this.bodyEl.querySelector('#lecoFieldNoBtn').addEventListener('click', retryThisField);
+      this.bodyEl.querySelector('#lecoVoiceStopNowBtn')?.addEventListener('click', () => this.stopWavCapture(true));
 
       const spokenVal = readableValueForSpeech(field, filledValue);
       const confirmPrompt = `Tôi vừa ghi ${field.label} là: ${spokenVal}. Đã đúng chưa? Hãy nói Đúng để sang thông tin tiếp theo, hoặc nói Sai để đọc lại.`;
@@ -1297,24 +1615,35 @@
       if (!this.isRunning || this.stage !== 'confirm_field') return;
 
       const statusEl = document.getElementById('lecoVoiceFieldConfirmStatus');
-      if (statusEl) statusEl.innerHTML = '🎙️ <strong>Mời bạn nói "Đúng"</strong> để sang mục tiếp theo, hoặc nói <strong>"Sai"</strong> để đọc lại.';
+      if (statusEl) statusEl.innerHTML = '🎙️ <strong>Mời bạn nói "Đúng"</strong> (tiếp theo) hoặc <strong>"Sai"</strong> (đọc lại).';
 
-      this.listenOnce({
-        onInterim: (t) => { if (statusEl) statusEl.innerHTML = `🎙️ Đang nghe: <strong>${escHtml(t)}</strong>`; },
-        onFinal: (t) => {
-          const clean = stripDiacritics(t).toLowerCase();
-          if (/(dung|xac nhan|ok|tiep|chuan|chinh xac|duoc|roi)/.test(clean)) {
-            goNext();
-          } else if (/(sai|khong|doc lai|sua|nham)/.test(clean)) {
-            retryThisField();
-          } else {
-            if (statusEl) statusEl.innerHTML = `Nghe được "${escHtml(t)}". Hãy bấm <strong>Đúng — Tiếp theo</strong> hoặc <strong>Sai — Đọc lại</strong> bên dưới.`;
+      const retryVoiceBtn = this.bodyEl.querySelector('#lecoConfirmRetryVoiceBtn');
+      const listenConfirm = () => {
+        if (!this.isRunning || this.stage !== 'confirm_field') return;
+        if (retryVoiceBtn) retryVoiceBtn.style.display = 'none';
+        this.listenOnce({
+          maxMs: 5500,
+          silenceHoldMs: 1200,
+          onInterim: (t) => { if (statusEl) statusEl.innerHTML = `🎙️ ${escHtml(t)}`; },
+          onFinal: (t) => {
+            const intent = classifyConfirmIntent(t);
+            if (intent === 'yes') {
+              goNext();
+            } else if (intent === 'no') {
+              retryThisField();
+            } else {
+              if (statusEl) statusEl.innerHTML = `Nghe được "<strong>${escHtml(t)}</strong>". Hãy bấm <strong>✓ Đúng — Tiếp theo</strong>, <strong>↺ Sai — Đọc lại</strong> hoặc nói xác nhận lại.`;
+              if (retryVoiceBtn) retryVoiceBtn.style.display = 'inline-flex';
+            }
+          },
+          onUnsupported: () => {
+            if (statusEl) statusEl.innerHTML = 'Đã đọc xong! Hãy bấm <strong>✓ Đúng — Tiếp theo</strong> hoặc <strong>↺ Sai — Đọc lại</strong> bên dưới.';
+            if (retryVoiceBtn) retryVoiceBtn.style.display = 'inline-flex';
           }
-        },
-        onUnsupported: () => {
-          if (statusEl) statusEl.innerHTML = 'Đã đọc xong! Hãy bấm <strong>✓ Đúng — Tiếp theo</strong> hoặc <strong>↺ Sai — Đọc lại</strong> bên dưới.';
-        }
-      });
+        });
+      };
+      if (retryVoiceBtn) retryVoiceBtn.addEventListener('click', () => { this.stopAudioAndMic(); listenConfirm(); });
+      listenConfirm();
     },
 
     // STEP 3: All fields completed -> prompt user to CHECK ALL on screen and confirm!
@@ -1332,9 +1661,12 @@
       }
 
       const summaryHtml = this.fields.map((f, idx) => {
-        const displayVal = f.voiceType === 'select' && f.el.selectedOptions?.[0]
+        let displayVal = f.voiceType === 'select' && f.el.selectedOptions?.[0]
           ? f.el.selectedOptions[0].text
           : (f.el.value || '(chưa điền)');
+        if (f.voiceType === 'date' && /^\d{4}-\d{2}-\d{2}$/.test(displayVal)) {
+          displayVal = displayVal.split('-').reverse().join('/');
+        }
         return `
           <div class="leco-voice-summary-item">
             <div style="min-width:0;">
@@ -1356,14 +1688,16 @@
           <div class="leco-voice-orb verified">${SVG_CHECK}</div>
           <div>
             <div style="font-weight:800;font-size:0.9rem;color:#166534;">Hoàn tất điền — Mời bạn kiểm tra lại!</div>
-            <div style="font-size:0.75rem;color:#166534;margin-top:2px;">Tất cả thông tin vừa điền đã được tô viền xanh. Hãy check kỹ lại, nếu đúng hết thì bấm <strong>Xác nhận</strong>.</div>
+            <div style="font-size:0.75rem;color:#166534;margin-top:2px;">Tất cả thông tin vừa điền đã được tô viền xanh. Hãy check kỹ lại, nếu đúng hết thì nói <strong>"Xác nhận"</strong> hoặc bấm nút dưới.</div>
           </div>
         </div>
         <div class="leco-voice-summary-list">${summaryHtml}</div>
-        ${section2Locked ? '<div style="font-size:0.76rem;color:#92400e;background:#fffbeb;border:1px solid #fde68a;border-radius:10px;padding:8px 10px;">💡 <strong>Bước tiếp theo:</strong> Sau khi xác nhận, hãy kéo xuống <strong>Mục 3</strong> tải Ảnh Giấy chứng nhận OCOP để AI tự đọc &amp; điền Mục 2!</div>' : ''}
+        ${section2Locked ? '<div style="font-size:0.75rem;color:#92400e;background:#fffbeb;border:1px solid #fde68a;border-radius:10px;padding:8px 10px;">💡 <strong>Bước tiếp theo:</strong> Sau khi xác nhận, kéo xuống <strong>Mục 3</strong> tải Ảnh Giấy chứng nhận OCOP để <strong>VNPT SmartReader</strong> tự đọc &amp; điền Mục 2!</div>' : ''}
         <div class="leco-voice-transcript" id="lecoFinalStatus">🔊 Đang nhắc bạn kiểm tra lại toàn bộ thông tin...</div>
+        ${this.renderMicMeterHtml()}
         <div style="display:flex;gap:8px;flex-wrap:wrap;">
           <button type="button" class="leco-voice-btn leco-voice-btn--green" id="lecoFinalConfirmBtn" style="flex:1;padding:11px 14px;">✓ Đúng hết — Xác nhận</button>
+          <button type="button" class="leco-voice-btn leco-voice-btn--primary" id="lecoVoiceStopNowBtn" style="display:none;width:100%;">⏹️ Đã nói "Xác nhận" — Gửi ngay</button>
         </div>
       `;
 
@@ -1388,10 +1722,11 @@
         if (section2Locked && typeof window.scrollToOcopCertUpload === 'function') {
           window.scrollToOcopCertUpload(false);
         }
-        this.speak(doneMsg);
+        this.speak(doneMsg, { forcePlay: true });
       };
 
       this.bodyEl.querySelector('#lecoFinalConfirmBtn').addEventListener('click', finishAll);
+      this.bodyEl.querySelector('#lecoVoiceStopNowBtn')?.addEventListener('click', () => this.stopWavCapture(true));
 
       const finalSpeech = 'Tôi đã điền xong tất cả thông tin rồi! Bạn hãy kiểm tra kỹ lại toàn bộ thông tin viền xanh trên màn hình. Nếu đã đúng hết, hãy nói Xác nhận hoặc bấm nút Xác nhận bên dưới nhé!';
       await this.speak(finalSpeech);
@@ -1401,13 +1736,15 @@
       if (statusEl) statusEl.innerHTML = '🎙️ <strong>Mời bạn kiểm tra lại rồi nói "Xác nhận"</strong> (hoặc bấm nút xanh bên dưới).';
 
       this.listenOnce({
-        onInterim: (t) => { if (statusEl) statusEl.innerHTML = `🎙️ Đang nghe: <strong>${escHtml(t)}</strong>`; },
+        maxMs: 6000,
+        silenceHoldMs: 1300,
+        onInterim: (t) => { if (statusEl) statusEl.innerHTML = `🎙️ ${escHtml(t)}`; },
         onFinal: (t) => {
-          const clean = stripDiacritics(t).toLowerCase();
-          if (/(xac nhan|dung|ok|hoan tat|dong y|chuan)/.test(clean)) {
+          const intent = classifyConfirmIntent(t);
+          if (intent === 'yes') {
             finishAll();
           } else {
-            if (statusEl) statusEl.innerHTML = 'Nếu có mục cần chỉnh, bấm nút <strong>Sửa</strong> ở cạnh mục đó; nếu đúng hết, bấm <strong>Xác nhận</strong>.';
+            if (statusEl) statusEl.innerHTML = `Nghe được "<strong>${escHtml(t)}</strong>". Nếu có mục cần chỉnh, bấm nút <strong>Sửa</strong> cạnh mục đó; nếu đúng hết, bấm <strong>✓ Đúng hết — Xác nhận</strong>.`;
           }
         },
         onUnsupported: () => {

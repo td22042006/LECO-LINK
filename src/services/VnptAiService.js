@@ -152,10 +152,10 @@ Nguyên tắc bắt buộc:
   if (/(voice|giong noi|doc|mic|dien ho so|tu dien)/.test(q)) {
     return {
       mode: 'fallback',
-      provider: 'LECO-LINK AI (Chờ gắn VNPT SmartBot/SmartVoice Key)',
-      reply: 'Bạn có thể bấm nút **Voice AI** trên thanh menu bất cứ lúc nào! Trợ lý sẽ hỏi từng mục cần điền (Họ tên, Email, SĐT, CCCD, Tên gian hàng...), bạn chỉ cần đọc để hệ thống tự ghi vào ô. Sau khi điền xong, hệ thống sẽ **đọc lại toàn bộ để xác nhận lần 1**, rồi **nhắc kiểm tra lại trên màn hình lần 2** trước khi bạn bấm gửi.',
+      provider: 'LECO-LINK AI (VNPT SmartVoice LIVE)',
+      reply: 'Bạn chỉ cần bấm nút **AI Voice điền hồ sơ** ngay phía trên nút Chatbot ở góc dưới bên phải trang Đăng ký kinh doanh! Trợ lý sẽ hỏi từng mục (Họ tên, Ngày sinh, CCCD, SĐT...), bạn đọc xong hệ thống **tự điền vào ô và đọc lại ngay để xác nhận** ("Đúng" sang mục tiếp, "Sai" đọc lại). Sau cùng hệ thống tô viền xanh toàn bộ và nhắc bạn kiểm tra xác nhận lần cuối.',
       citations: ['Quy trình nhập hồ sơ giọng nói VNPT SmartVoice — Đề xuất LECO-LINK Mục 4.3'],
-      suggestedActions: [{ label: 'Bật Voice AI ngay', action: 'start_voice' }]
+      suggestedActions: [{ label: 'Bật AI Voice ngay', action: 'start_voice' }]
     };
   }
 
@@ -239,8 +239,11 @@ Nguyên tắc bắt buộc:
   };
 }
 
-// ─── 2. VNPT SmartVoice (TTS & STT proxies with Web Speech fallback) ───
-async function fetchAudioWithRetry(audioUrl, maxAttempts = 10, delayMs = 350) {
+// ─── 2. VNPT SmartVoice (TTS & STT proxies with in-memory TTS cache) ───
+const ttsCache = new Map();
+const TTS_CACHE_MAX = 100;
+
+async function fetchAudioWithRetry(audioUrl, maxAttempts = 12, delayMs = 300) {
   for (let i = 0; i < maxAttempts; i++) {
     try {
       const r = await fetch(audioUrl);
@@ -258,36 +261,58 @@ async function fetchAudioWithRetry(audioUrl, maxAttempts = 10, delayMs = 350) {
 
 async function smartVoiceTts({ text, voice }) {
   const ai = config.vnptAi || {};
+  const cleanText = String(text || '').trim().slice(0, 1000);
+  const chosenVoice = voice || ai.smartVoice?.voice || 'female_south';
+  const cacheKey = `${chosenVoice}::${cleanText}`;
+
+  if (ttsCache.has(cacheKey)) {
+    const cached = ttsCache.get(cacheKey);
+    return { mode: 'live', provider: 'VNPT SmartVoice TTS (Cached)', cached: true, ...cached };
+  }
+
   if (ai.smartVoice?.ttsUrl && ai.smartVoice?.token && ai.smartVoice?.ttsTokenId && ai.smartVoice?.ttsTokenKey) {
     try {
-      const resp = await fetch(ai.smartVoice.ttsUrl, {
-        method: 'POST',
-        headers: buildVnptHeaders({
-          token: ai.smartVoice.token,
-          tokenId: ai.smartVoice.ttsTokenId,
-          tokenKey: ai.smartVoice.ttsTokenKey
-        }),
-        body: JSON.stringify({
-          text: String(text || '').slice(0, 1000),
-          voice: voice || ai.smartVoice.voice || 'female_south',
-          speed: 0,
-          text_split: false,
-          audio_format: 'wav'
-        })
-      });
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 12000);
+      let resp;
+      try {
+        resp = await fetch(ai.smartVoice.ttsUrl, {
+          method: 'POST',
+          headers: buildVnptHeaders({
+            token: ai.smartVoice.token,
+            tokenId: ai.smartVoice.ttsTokenId,
+            tokenKey: ai.smartVoice.ttsTokenKey
+          }),
+          body: JSON.stringify({
+            text: cleanText,
+            voice: chosenVoice,
+            speed: 0,
+            text_split: false,
+            audio_format: 'wav'
+          }),
+          signal: controller.signal
+        });
+      } finally {
+        clearTimeout(timer);
+      }
       if (resp.ok) {
         const ct = resp.headers.get('content-type') || '';
         if (ct.includes('audio')) {
           const buf = Buffer.from(await resp.arrayBuffer());
-          return { mode: 'live', provider: 'VNPT SmartVoice TTS', audioBase64: buf.toString('base64'), mimeType: ct };
+          const entry = { audioBase64: buf.toString('base64'), mimeType: ct };
+          if (ttsCache.size >= TTS_CACHE_MAX) ttsCache.delete(ttsCache.keys().next().value);
+          ttsCache.set(cacheKey, entry);
+          return { mode: 'live', provider: 'VNPT SmartVoice TTS', ...entry };
         }
         const data = await resp.json();
         const audioUrl = data?.object?.playlist?.[0]?.audio_link || data?.audio_url || data?.url || '';
         if (audioUrl) {
-          // Wait briefly & download audio server-side so browser plays instantly without CORS or 404 race
-          const audio = await fetchAudioWithRetry(audioUrl, 10, 350);
+          const audio = await fetchAudioWithRetry(audioUrl, 12, 300);
           if (audio) {
-            return { mode: 'live', provider: 'VNPT SmartVoice TTS', audioBase64: audio.audioBase64, mimeType: audio.mimeType, audioUrl };
+            const entry = { audioBase64: audio.audioBase64, mimeType: audio.mimeType, audioUrl };
+            if (ttsCache.size >= TTS_CACHE_MAX) ttsCache.delete(ttsCache.keys().next().value);
+            ttsCache.set(cacheKey, entry);
+            return { mode: 'live', provider: 'VNPT SmartVoice TTS', ...entry };
           }
           return { mode: 'live', provider: 'VNPT SmartVoice TTS', audioUrl };
         }
@@ -297,57 +322,83 @@ async function smartVoiceTts({ text, voice }) {
   return {
     mode: 'browser_tts',
     provider: 'Web Speech API vi-VN (Chờ gắn VNPT_AI_ACCESS_TOKEN)',
-    text
+    text: cleanText
   };
 }
 
 async function smartVoiceStt({ audioBase64, mimeType }) {
   const ai = config.vnptAi || {};
   if (ai.smartVoice?.sttUrl && ai.smartVoice?.token && ai.smartVoice?.sttTokenId && ai.smartVoice?.sttTokenKey && audioBase64) {
-    try {
-      const cleanB64 = String(audioBase64).replace(/^data:[^;]+;base64,/, '');
-      const audioBuf = Buffer.from(cleanB64, 'base64');
-      const ct = mimeType || 'audio/wav';
-      const ext = ct.includes('mp3') || ct.includes('mpeg') ? 'mp3' : (ct.includes('webm') ? 'webm' : 'wav');
-      const fd = new FormData();
-      fd.append('audioFile', new Blob([audioBuf], { type: ct }), `speech.${ext}`);
-      fd.append('clientSession', 'leco-link-' + Date.now());
+    const cleanB64 = String(audioBase64).replace(/^data:[^;]+;base64,/, '');
+    const audioBuf = Buffer.from(cleanB64, 'base64');
+    const ct = mimeType || 'audio/wav';
+    const ext = ct.includes('mp3') || ct.includes('mpeg') ? 'mp3' : (ct.includes('webm') ? 'webm' : 'wav');
 
-      const resp = await fetch(ai.smartVoice.sttUrl, {
-        method: 'POST',
-        headers: {
-          Authorization: ai.smartVoice.token.startsWith('Bearer ') ? ai.smartVoice.token : `Bearer ${ai.smartVoice.token}`,
-          'Token-id': ai.smartVoice.sttTokenId,
-          'Token-key': ai.smartVoice.sttTokenKey
-        },
-        body: fd
-      });
-      const data = await resp.json().catch(() => null);
-      const results = data?.object?.results || [];
-      const transcript = results
-        .map((r) => r?.alternatives?.[0]?.transcript || '')
-        .filter(Boolean)
-        .join(' ')
-        .trim() || data?.transcript || data?.text || '';
+    for (let attempt = 1; attempt <= 2; attempt++) {
+      try {
+        const fd = new FormData();
+        fd.append('audioFile', new Blob([audioBuf], { type: ct }), `speech.${ext}`);
+        fd.append('clientSession', `leco-link-${Date.now()}-${attempt}`);
 
-      console.log(`[VNPT STT] status=${resp.status} bytes=${audioBuf.length} msg=${data?.message || 'none'} dur=${data?.object?.audio_duration || 0}s transcript=${JSON.stringify(transcript)}`);
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), 16000);
+        let resp;
+        try {
+          resp = await fetch(ai.smartVoice.sttUrl, {
+            method: 'POST',
+            headers: {
+              Authorization: ai.smartVoice.token.startsWith('Bearer ') ? ai.smartVoice.token : `Bearer ${ai.smartVoice.token}`,
+              'Token-id': ai.smartVoice.sttTokenId,
+              'Token-key': ai.smartVoice.sttTokenKey
+            },
+            body: fd,
+            signal: controller.signal
+          });
+        } finally {
+          clearTimeout(timer);
+        }
 
-      if (resp.ok && data?.message === 'IDG-00000000') {
+        const data = await resp.json().catch(() => null);
+        const results = data?.object?.results || [];
+        const transcript = results
+          .map((r) => r?.alternatives?.[0]?.transcript || '')
+          .filter(Boolean)
+          .join(' ')
+          .trim() || data?.transcript || data?.text || '';
+
+        console.log(`[VNPT STT] attempt=${attempt} status=${resp.status} bytes=${audioBuf.length} msg=${data?.message || 'none'} dur=${data?.object?.audio_duration || 0}s transcript=${JSON.stringify(transcript)}`);
+
+        if (resp.ok && data?.message === 'IDG-00000000') {
+          return {
+            mode: 'live',
+            provider: 'VNPT SmartVoice STT (LIVE)',
+            transcript,
+            duration: data?.object?.audio_duration || 0
+          };
+        }
+        if (resp.status >= 500 && attempt < 2) {
+          await new Promise((r) => setTimeout(r, 350));
+          continue;
+        }
         return {
-          mode: 'live',
-          provider: 'VNPT SmartVoice STT (LIVE)',
-          transcript,
-          duration: data?.object?.audio_duration || 0
+          mode: 'live_error',
+          provider: 'VNPT SmartVoice STT',
+          transcript: '',
+          error: data?.error || data?.message || `HTTP ${resp.status}`
+        };
+      } catch (err) {
+        console.error(`[VNPT STT] attempt=${attempt} error:`, err.message);
+        if (attempt < 2) {
+          await new Promise((r) => setTimeout(r, 350));
+          continue;
+        }
+        return {
+          mode: 'live_error',
+          provider: 'VNPT SmartVoice STT',
+          transcript: '',
+          error: err.name === 'AbortError' ? 'Hết thời gian chờ máy chủ VNPT (timeout)' : err.message
         };
       }
-      return {
-        mode: 'live_error',
-        provider: 'VNPT SmartVoice STT',
-        transcript: '',
-        error: data?.error || data?.message || `HTTP ${resp.status}`
-      };
-    } catch (err) {
-      console.error('[VNPT STT] error:', err.message);
     }
   }
   return {
