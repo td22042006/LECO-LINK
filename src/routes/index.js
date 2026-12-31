@@ -45,6 +45,7 @@ router.post('/api/ai/smartreader/ocr', AiController.smartReaderOcr);
 router.post('/api/ai/ekyc/verify', AiController.ekycVerify);
 router.post('/api/ai/cross-check', AiController.crossCheck);
 router.get('/api/ai/vnsocial', AiController.vnSocial);
+router.post('/api/ai/dashboard-forecast', AiController.dashboardForecast);
 
 // City-Gate Auth (Login & Register for Tourists + Merchants, Google & Facebook OAuth)
 router.get('/dang-nhap', HomeController.visitorLoginPage);

@@ -16,6 +16,11 @@
     <p class="mb-0" style="color: var(--admin-muted); font-size: 0.85rem;">Tổng quan số liệu, biểu đồ phân tích hệ sinh thái Du lịch &amp; OCOP LECO-LINK TP.HCM</p>
   </div>
   <div class="d-flex gap-2 flex-wrap align-items-center">
+    <button type="button" id="btnScanCityAiForecast" class="btn btn-sm rounded-pill px-3 py-2 ai-scan-trigger-btn"
+            style="background:linear-gradient(135deg,#0f172a 0%,#1e293b 48%,#922724 100%);color:#fff;font-weight:700;"
+            onclick="window.LecoDashboardForecast && window.LecoDashboardForecast.scan({ scope: 'city', containerId: 'cityAiForecastContainer' })">
+      <i class="bi bi-stars text-warning me-1"></i>Quét AI &amp; Dự báo kinh doanh
+    </button>
     <div class="btn-group shadow-sm rounded-pill overflow-hidden border bg-white" role="group" aria-label="Xuất báo cáo Dashboard">
       <button type="button" class="btn btn-sm btn-light border-0 px-3 py-2 fw-bold text-success" onclick="exportCityDashboard('excel')" title="Xuất báo cáo số liệu ra Excel">
         <i class="bi bi-file-earmark-excel-fill me-1"></i>Xuất Excel
@@ -81,6 +86,9 @@
     }
   };
 </script>
+
+<!-- AI Dashboard Scanner & Business Forecast Mount -->
+<div id="cityAiForecastContainer" class="d-none"></div>
 
 <!-- Primary KPI Row -->
 <div class="row g-3 mb-3">
@@ -499,9 +507,11 @@
         });
       }
 
+      if (window.LecoDashboardForecast) window.LecoDashboardForecast.appendToExportPayload(payload);
       if (format === 'excel') window.LecoDashboardExport.exportExcel(payload);
       else if (format === 'word') window.LecoDashboardExport.exportWord(payload);
       else window.LecoDashboardExport.exportPdf(payload);
     };
   })();
 </script>
+<script src="/js/dashboard-ai-forecast.js?v=1"></script>

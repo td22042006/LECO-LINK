@@ -98,6 +98,19 @@ const AiController = {
     } catch (err) {
       return res.status(500).json({ success: false, message: err.message });
     }
+  },
+
+  dashboardForecast: async (req, res) => {
+    try {
+      const { scope, locality_id } = req.body || {};
+      const forecast = await VnptAiService.analyzeDashboardForecast({
+        scope: scope === 'locality' ? 'locality' : 'city',
+        localityId: locality_id || ''
+      });
+      return res.json({ success: true, forecast });
+    } catch (err) {
+      return res.status(500).json({ success: false, message: 'Lỗi quét AI dự báo Dashboard: ' + err.message });
+    }
   }
 };
 
