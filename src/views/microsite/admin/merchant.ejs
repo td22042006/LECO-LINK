@@ -211,18 +211,22 @@
               <div class="d-flex align-items-center gap-2">
                 <i class="bi bi-lock-fill text-warning fs-5"></i>
                 <div>
-                  <strong>Mục 2 đang bị khóa - Không cần tự nhập tay!</strong>
-                  <div style="color:#cbd5e1;font-size:0.76rem;">Kéo xuống <strong>Mục 3</strong> tải <strong>Ảnh Giấy chứng nhận sản phẩm OCOP</strong>, AI <strong>VNPT SmartReader</strong> sẽ tự đọc và điền vào các ô bên dưới.</div>
+                  <strong>Mục 2 chờ AI điền giúp từ Giấy chứng nhận OCOP</strong>
+                  <div style="color:#cbd5e1;font-size:0.76rem;">Kéo xuống <strong>Mục 3</strong> tải <strong>Ảnh Giấy chứng nhận sản phẩm OCOP</strong>, AI <strong>VNPT SmartReader</strong> sẽ tự đọc và điền vào các ô bên dưới. Chưa có giấy hoặc AI gặp lỗi thì bấm <strong>Nhập tay</strong>.</div>
                 </div>
               </div>
               <button type="button" class="btn btn-sm btn-warning text-dark fw-bold rounded-pill px-3 text-nowrap" onclick="scrollToOcopCertUpload(false)">
                 <i class="bi bi-arrow-down-circle-fill me-1"></i>Xuống tải Giấy CN OCOP
+              </button>
+              <button type="button" class="btn btn-sm btn-outline-light fw-bold rounded-pill px-3 text-nowrap" onclick="enterSection2Manually()">
+                <i class="bi bi-pencil-fill me-1"></i>Nhập tay
               </button>
             </div>
 
             <div class="section2-scan-bar" id="section2ScanBar">
               <div class="spinner-border spinner-border-sm text-warning" role="status"></div>
               <span><strong>VNPT SmartReader API</strong> đang đọc ảnh Giấy chứng nhận OCOP và điền tự động vào Mục 2...</span>
+              <button type="button" class="btn btn-sm btn-outline-light fw-bold rounded-pill px-3 text-nowrap ms-auto" onclick="enterSection2Manually()">Hủy, nhập tay</button>
             </div>
 
             <!-- Actual Section 2 Fields (locked/darkened until OCOP Certificate is uploaded & read by VNPT SmartReader) -->
@@ -782,6 +786,20 @@
       }
     }
 
+    // Lượt quét đang chạy, để hủy khi người dùng chọn nhập tay hoặc chờ quá lâu
+    let activeOcrScan = null;
+    const OCR_TIMEOUT_MS = 45000;
+
+    function enterSection2Manually() {
+      if (activeOcrScan) {
+        activeOcrScan.cancelled = true;
+        activeOcrScan.controller.abort();
+      }
+      unlockSection2(true);
+      const first = document.querySelector('[name="shop_name"]');
+      if (first) first.focus();
+    }
+
     async function scanWithSmartReader(docType, inputId, forceFillSection2 = false, fileName = '') {
       const imgUrl = (document.getElementById(inputId)?.value || '').trim();
       const box = document.getElementById('smartReaderResultBox');
@@ -801,9 +819,13 @@
         box.innerHTML = '<i class="bi bi-hourglass-split me-1"></i>Đang gửi ảnh tới <strong>VNPT SmartReader API</strong> để đọc Giấy chứng nhận và điền tự động Mục 2...';
       }
 
+      const scan = { controller: new AbortController(), cancelled: false, timedOut: false };
+      activeOcrScan = scan;
+      const scanTimer = setTimeout(() => { scan.timedOut = true; scan.controller.abort(); }, OCR_TIMEOUT_MS);
       try {
         const res = await fetch('/api/ai/smartreader/ocr', {
           method: 'POST',
+          signal: scan.controller.signal,
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             doc_type: docType,
@@ -896,7 +918,25 @@
         setTimeout(() => filledEls.forEach(el => el.classList.remove('ocr-autofilled-field')), 5500);
       } catch (err) {
         if (wrap) wrap.classList.remove('section2-scanning');
-        showToast(err.message, 'error');
+        if (scan.cancelled) {
+          if (box) box.className = 'mt-2 small d-none';
+          return;
+        }
+        // Mất mạng, máy chủ lỗi hoặc chờ quá lâu: vẫn mở Mục 2 để nhập tay
+        const isOcop = docType === 'ocop_certificate';
+        const reason = scan.timedOut
+          ? 'VNPT SmartReader phản hồi quá lâu.'
+          : 'Không kết nối được VNPT SmartReader.';
+        const msg = reason + (isOcop ? ' Đã mở Mục 2 để bạn nhập tay, hoặc bấm Quét lại.' : ' Bạn có thể nhập tay hoặc bấm Quét lại.');
+        if (isOcop) unlockSection2(true);
+        if (box) {
+          box.className = 'mt-2 small alert alert-warning rounded-3 py-2 px-3 mb-0';
+          box.textContent = msg;
+        }
+        showToast(msg, 'error');
+      } finally {
+        clearTimeout(scanTimer);
+        if (activeOcrScan === scan) activeOcrScan = null;
       }
     }
   </script>
