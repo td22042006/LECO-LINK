@@ -850,13 +850,15 @@
         }
 
         if (docType === 'ocop_certificate') {
-          unlockSection2(false);
+          unlockSection2(res.mode !== 'live');
           if (wrap) {
             wrap.scrollIntoView({ behavior: 'smooth', block: 'center' });
           }
         }
 
-        const modeLabel = res.mode === 'live' ? 'VNPT SmartReader API (LIVE)' : 'VNPT SmartReader (Chờ gắn API Key)';
+        const modeLabel = res.mode === 'live'
+          ? 'VNPT SmartReader API (LIVE)'
+          : (res.mode === 'unconfigured' ? 'VNPT SmartReader (Chưa nạp Key trên Server)' : 'VNPT SmartReader (Lỗi kết nối)');
         const pct = Math.round((res.confidence || 0) * 100);
         const summaryMeta = [
           ext.product_name ? `Sản phẩm: <strong>${ext.product_name}</strong>` : '',
@@ -872,7 +874,7 @@
         const alertHtml = `
           <div class="d-flex justify-content-between align-items-center flex-wrap gap-1 mb-1">
             <strong><i class="bi bi-cpu-fill me-1"></i>${modeLabel}</strong>
-            <span class="badge ${res.needs_human_review ? 'bg-warning text-dark' : 'bg-success'} rounded-pill">Độ tin cậy OCR: ${pct}%</span>
+            ${res.mode === 'live' ? `<span class="badge ${res.needs_human_review ? 'bg-warning text-dark' : 'bg-success'} rounded-pill">Độ tin cậy OCR: ${pct}%</span>` : `<span class="badge bg-warning text-dark rounded-pill">Mở khóa nhập tay</span>`}
           </div>
           ${summaryMeta ? `<div class="mb-1">${summaryMeta}</div>` : ''}
           <div>${res.note || ''}</div>
@@ -880,15 +882,17 @@
         `;
 
         if (box) {
-          box.className = 'mt-2 small alert ' + (res.needs_human_review ? 'alert-warning' : 'alert-success') + ' rounded-3 py-2 px-3 mb-0';
+          box.className = 'mt-2 small alert ' + (res.mode === 'live' && !res.needs_human_review ? 'alert-success' : 'alert-warning') + ' rounded-3 py-2 px-3 mb-0';
           box.innerHTML = alertHtml;
         }
         if (aiBanner && docType === 'ocop_certificate') {
-          aiBanner.className = 'small alert ' + (res.needs_human_review ? 'alert-warning' : 'alert-success') + ' rounded-4 py-2 px-3 mb-3 border-0 shadow-sm';
+          aiBanner.className = 'small alert ' + (res.mode === 'live' && !res.needs_human_review ? 'alert-success' : 'alert-warning') + ' rounded-4 py-2 px-3 mb-3 border-0 shadow-sm';
           aiBanner.innerHTML = alertHtml;
         }
 
-        showToast('VNPT SmartReader đã tự điền thông tin Mục 2! Vui lòng kiểm tra lại trước khi gửi.');
+        showToast(res.mode === 'live'
+          ? 'VNPT SmartReader đã tự điền thông tin Mục 2! Vui lòng kiểm tra lại trước khi gửi.'
+          : 'Đã mở khóa Mục 2 (Server chưa nạp Key VNPT SmartReader để tự quét OCR).', res.mode === 'live' ? 'success' : 'error');
         setTimeout(() => filledEls.forEach(el => el.classList.remove('ocr-autofilled-field')), 5500);
       } catch (err) {
         if (wrap) wrap.classList.remove('section2-scanning');
@@ -896,6 +900,6 @@
       }
     }
   </script>
-  <script src="/js/smartbot-voice.js?v=10"></script>
+  <script src="/js/smartbot-voice.js?v=11"></script>
 </body>
 </html>

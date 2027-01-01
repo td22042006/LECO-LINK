@@ -437,37 +437,49 @@ function parseOcopTextLines(lines, localityName = '') {
   const fullText = cleanLines.join('\n');
   const norm = (s) => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd');
 
-  const findAfterLabel = (regex, skipLineRegex) => {
+  const isHeaderOrLabel = (line) => /^(?:sản\s*phẩm|tên\s*sản\s*phẩm|đơn\s*vị|chủ\s*thể|địa\s*chỉ|trụ\s*sở|đã\s*tham\s*gia|chương\s*trình|đạt\s*hạng|xếp\s*hạng|quyết\s*định|số\s*qđ|tm\.|kt\.|chủ\s*tịch|phó\s*chủ\s*tịch|ủy\s*ban|cộng\s*hòa|giấy\s*chứng\s*nhận|ocop|one\s*commune)/i.test(String(line || '').trim());
+
+  const findAfterLabel = (regex, skipLineRegex, allowSecondLine = false) => {
     for (let i = 0; i < cleanLines.length; i++) {
       if (skipLineRegex && skipLineRegex.test(cleanLines[i])) continue;
       const m = cleanLines[i].match(regex);
       if (m) {
-        const inline = (m[1] || '').trim().replace(/^[:;\-\u2013.\s]+/, '').trim();
-        if (inline.length >= 2) return inline;
-        if (cleanLines[i + 1] && !(skipLineRegex && skipLineRegex.test(cleanLines[i + 1]))) return cleanLines[i + 1].trim();
+        let val = (m[1] || '').trim().replace(/^[:;\-\u2013.\s]+/, '').trim();
+        if (val.length >= 2) {
+          if (allowSecondLine && cleanLines[i + 1] && !isHeaderOrLabel(cleanLines[i + 1])) {
+            const nxt = cleanLines[i + 1].trim();
+            if (nxt.length >= 4 && !/^(?:ngày|tháng|năm|có\s*giá\s*trị)/i.test(nxt)) {
+              val = `${val}, ${nxt}`;
+            }
+          }
+          return val;
+        }
+        if (cleanLines[i + 1] && !(skipLineRegex && skipLineRegex.test(cleanLines[i + 1])) && !isHeaderOrLabel(cleanLines[i + 1])) {
+          return cleanLines[i + 1].trim();
+        }
       }
     }
     return '';
   };
 
-  let shopName = findAfterLabel(/(?:chủ\s*thể(?:\s*sản\s*xuất|\s*ocop)?|đơn\s*vị(?:\s*sản\s*xuất)?|cơ\s*sở(?:\s*sản\s*xuất)?|tên\s*(?:doanh\s*nghiệp|hộ\s*kinh\s*doanh|hợp\s*tác\s*xã|gian\s*hàng))\s*[:\-\u2013]?\s*(.*)$/i);
+  let shopName = findAfterLabel(/(?:chủ\s*thể(?:\s*sản\s*xuất|\s*ocop)?|đơn\s*vị(?:\s*sản\s*xuất)?|cơ\s*sở(?:\s*sản\s*xuất)?|tổ\s*chức\s*\/?\s*cá\s*nhân|tên\s*(?:doanh\s*nghiệp|hộ\s*kinh\s*doanh|hợp\s*tác\s*xã|gian\s*hàng|chủ\s*thể))\s*[:\-\u2013]?\s*(.*)$/i);
   if (!shopName) {
     const orgLine = cleanLines.find((l) => /^(hợp\s*tác\s*xã|htx|công\s*ty|hộ\s*kinh\s*doanh|cơ\s*sở|doanh\s*nghiệp)/i.test(l));
     if (orgLine) shopName = orgLine;
   }
 
   let productName = findAfterLabel(/tên\s*sản\s*phẩm\s*[:\-\u2013]?\s*(.*)$/i)
-    || findAfterLabel(/sản\s*phẩm\s*[:\-\u2013]\s*(.*)$/i, /giấy\s*chứng\s*nhận/i);
+    || findAfterLabel(/sản\s*phẩm\s*[:\-\u2013]?\s*(.*)$/i, /giấy\s*chứng\s*nhận|chương\s*trình|đạt\s*hạng|đánh\s*giá|mỗi\s*xã/i);
   if (!shopName && productName) shopName = `Cơ sở OCOP ${productName}`;
 
-  let shopAddress = findAfterLabel(/(?:địa\s*chỉ(?:\s*trụ\s*sở|\s*cơ\s*sở|\s*sản\s*xuất)?|trụ\s*sở)\s*[:\-\u2013]?\s*(.*)$/i);
+  let shopAddress = findAfterLabel(/(?:địa\s*chỉ(?:\s*trụ\s*sở|\s*cơ\s*sở|\s*sản\s*xuất)?|trụ\s*sở)\s*[:\-\u2013]?\s*(.*)$/i, null, true);
   if (!shopAddress) {
-    const addrLine = cleanLines.find((l) => /(phường|xã|quận|huyện|tp\.?\s*hcm|thành\s*phố\s*hồ\s*chí\s*minh|đường|ấp)/i.test(l) && !/ủy\s*ban\s*nhân\s*dân/i.test(l));
+    const addrLine = cleanLines.find((l) => /(phường|xã|quận|huyện|tp\.?\s*hcm|thành\s*phố|tỉnh|đường|ấp|thôn|bản)/i.test(l) && !/ủy\s*ban\s*nhân\s*dân|chương\s*trình|mỗi\s*xã/i.test(l));
     if (addrLine) shopAddress = addrLine;
   }
 
   let decisionNo = '';
-  const decMatch = fullText.match(/(?:số\s*(?:quyết\s*định|qđ|chứng\s*nhận)?|quyết\s*định\s*số)\s*[:\-\u2013]?\s*([0-9A-Za-zÀ-ỹ/\-_.]{3,40})/i)
+  const decMatch = fullText.match(/(?:số\s*(?:quyết\s*định|qđ|chứng\s*nhận)?|quyết\s*định\s*số|qđ\s*số)\s*[:\-\u2013]?\s*([0-9A-Za-zÀ-ỹ/\-_.]{3,40})/i)
     || fullText.match(/\b(\d{1,6}\/[A-ZĐ]{2,6}(?:-[A-ZĐ0-9]{2,10})?)\b/i);
   if (decMatch) decisionNo = decMatch[1].trim();
 
@@ -475,6 +487,9 @@ function parseOcopTextLines(lines, localityName = '') {
   const starMatch = fullText.match(/([345])\s*(?:sao|★|\*)/i)
     || fullText.match(/hạng\s*(?:sản\s*phẩm)?\s*[:\-\u2013]?\s*([345])\b/i);
   if (starMatch) stars = parseInt(starMatch[1], 10);
+  else if (/năm\s*sao/i.test(fullText)) stars = 5;
+  else if (/bốn\s*sao/i.test(fullText)) stars = 4;
+  else if (/ba\s*sao/i.test(fullText)) stars = 3;
 
   // Parse both numeric dates (dd/mm/yyyy) AND Vietnamese written dates ("ngày 10 tháng 8 năm 2021" or OCR-split "ày 10 tháng 8\nn 2021")
   const flatText = cleanLines.join(' ');
@@ -534,19 +549,18 @@ function parseOcopTextLines(lines, localityName = '') {
   if (issueDate) {
     descParts.push(`Ngày cấp: ${issueDate}${expiryDate ? ` - Hiệu lực 36 tháng đến ${expiryDate}` : ' (Hiệu lực 36 tháng theo QĐ 26/2026/QĐ-TTg)'}`);
   }
-  const cleanLoc = String(localityName || 'TP. Hồ Chí Minh').split(/\s[\u2014-]\s|\u2014/)[0].trim();
   const shopDesc = descParts.length
     ? descParts.join('. ') + '.'
-    : (fullText.slice(0, 320) || `Sản phẩm OCOP tại ${cleanLoc}.`);
+    : fullText.slice(0, 320);
 
   return {
-    shop_name: shopName || `Cơ sở OCOP ${cleanLoc}`,
-    shop_category: category,
-    shop_address: shopAddress || `${cleanLoc}, TP. Hồ Chí Minh`,
+    shop_name: shopName,
+    shop_category: cleanLines.length ? category : '',
+    shop_address: shopAddress,
     shop_desc: shopDesc,
     product_name: productName,
     decision_number: decisionNo,
-    stars: stars || 4,
+    stars: stars || 0,
     issue_date: issueDate,
     expiry_date: expiryDate,
     is_expired_36m: isExpired36m,
@@ -620,6 +634,7 @@ async function smartReaderOcr({ docType, imageUrl, localityName, fileName }) {
             const extracted = parseOcopTextLines(lines, localityName);
             const needsReview = avgConf < 0.8 || lines.length === 0;
 
+            console.log(`[VNPT SmartReader] LIVE OK lines=${lines.length} conf=${avgConf.toFixed(3)} shop=${JSON.stringify(extracted.shop_name)} prod=${JSON.stringify(extracted.product_name)}`);
             return {
               mode: 'live',
               provider: 'VNPT SmartReader API (LIVE)',
@@ -629,47 +644,67 @@ async function smartReaderOcr({ docType, imageUrl, localityName, fileName }) {
               needs_human_review: needsReview,
               extracted,
               note: lines.length === 0
-                ? 'VNPT SmartReader đã nhận ảnh nhưng không đọc thấy chữ rõ nét - vui lòng tải ảnh rõ chữ hơn hoặc kiểm tra lại.'
+                ? 'VNPT SmartReader đã nhận ảnh nhưng không đọc thấy chữ rõ nét - vui lòng tải ảnh chụp thẳng, rõ chữ hơn hoặc kiểm tra lại.'
                 : (needsReview
                   ? `VNPT SmartReader đọc được ${lines.length} dòng nhưng độ tin cậy dưới 80% - vui lòng kiểm tra lại từng ô Mục 2.`
                   : `VNPT SmartReader đã đọc trực tiếp ${lines.length} dòng văn bản từ ảnh (độ tin cậy ${Math.round(avgConf * 100)}%) và tự động điền Mục 2! Vui lòng rà soát lại trước khi gửi.`)
             };
           }
+          console.error('[VNPT SmartReader] scanRes failed:', scanRes.status, JSON.stringify(scanRes.data || {}).slice(0, 300));
+          return {
+            mode: 'live_error',
+            provider: 'VNPT SmartReader API',
+            doc_type: docType || 'ocop_certificate',
+            confidence: 0,
+            needs_human_review: true,
+            extracted: {},
+            note: `VNPT SmartReader trả lỗi khi quét ảnh (HTTP ${scanRes.status}). Đã mở khóa Mục 2 để bạn nhập/kiểm tra trực tiếp hoặc bấm Quét lại.`
+          };
         }
+        console.error('[VNPT SmartReader] addFile failed:', upResp.status, JSON.stringify(upJson || {}).slice(0, 300));
+        return {
+          mode: 'live_error',
+          provider: 'VNPT SmartReader API',
+          doc_type: docType || 'ocop_certificate',
+          confidence: 0,
+          needs_human_review: true,
+          extracted: {},
+          note: `Không tải được ảnh lên máy chủ VNPT SmartReader (HTTP ${upResp.status}). Vui lòng kiểm tra Token hoặc tải ảnh JPG/PNG rõ nét hơn.`
+        };
       }
-    } catch (_) { /* fall back gracefully */ }
+      console.error('[VNPT SmartReader] loadDocumentBuffer returned null for:', imageUrl);
+      return {
+        mode: 'live_error',
+        provider: 'VNPT SmartReader API',
+        doc_type: docType || 'ocop_certificate',
+        confidence: 0,
+        needs_human_review: true,
+        extracted: {},
+        note: 'Không đọc được tệp ảnh từ đường dẫn vừa tải lên. Vui lòng thử tải lại ảnh định dạng JPG hoặc PNG.'
+      };
+    } catch (err) {
+      console.error('[VNPT SmartReader] exception:', err.message);
+      return {
+        mode: 'live_error',
+        provider: 'VNPT SmartReader API',
+        doc_type: docType || 'ocop_certificate',
+        confidence: 0,
+        needs_human_review: true,
+        extracted: {},
+        note: `Lỗi kết nối VNPT SmartReader (${err.message}). Đã mở khóa Mục 2 để bạn kiểm tra/nhập trực tiếp.`
+      };
+    }
   }
 
-  // 2. Fallback when SmartReader is not configured or unreachable
-  const label = docType === 'ocop_certificate' ? 'Giấy chứng nhận sản phẩm OCOP' : 'Giấy phép kinh doanh';
-  const cleanLoc = String(localityName || 'TP. Hồ Chí Minh').split(/\s[\u2014-]\s|\u2014/)[0].trim();
-  const cleanFile = String(fileName || '').replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ').trim();
-  const sampleShopName = cleanFile && cleanFile.length >= 4 && !/^(img|image|screenshot|zalo|photo|media|\d+)/i.test(cleanFile)
-    ? `Cơ sở OCOP ${cleanFile}`
-    : `HTX Đặc Sản OCOP ${cleanLoc}`;
-
-  const extracted = {
-    shop_name: sampleShopName,
-    shop_category: 'Đặc sản OCOP & Quà tặng',
-    shop_address: `Khu trung tâm ${cleanLoc}, TP. Hồ Chí Minh`,
-    shop_desc: `Sản phẩm đạt chứng nhận OCOP 4 sao tại ${cleanLoc} (Số QĐ: 1024/QĐ-UBND, hiệu lực 36 tháng theo Quyết định 26/2026/QĐ-TTg). Nguồn nguyên liệu bản địa, quy trình sản xuất đạt chuẩn an toàn thực phẩm.`,
-    product_name: `Đặc sản OCOP ${cleanLoc}`,
-    decision_number: '1024/QĐ-UBND',
-    stars: 4,
-    issue_date: '15/06/2025',
-    expiry_date: '15/06/2028',
-    document_label: label,
-    image_url: imageUrl || ''
-  };
-
+  // 2. Unconfigured server (e.g. Render missing VNPT_* Environment Variables) - NEVER fabricate fake certificate data!
   return {
-    mode: 'fallback',
-    provider: 'VNPT SmartReader (Dự phòng)',
+    mode: 'unconfigured',
+    provider: 'VNPT SmartReader (Chưa nạp API Key trên Server)',
     doc_type: docType || 'ocop_certificate',
-    confidence: 0.78,
+    confidence: 0,
     needs_human_review: true,
-    extracted,
-    note: `Không kết nối được VNPT SmartReader nên hệ thống điền mẫu tạm từ ${label} (độ tin cậy 78% < 80% - vui lòng kiểm tra/chỉnh sửa trực tiếp).`
+    extracted: {},
+    note: 'Máy chủ hiện chưa được nạp biến môi trường VNPT SmartReader (VNPT_AI_ACCESS_TOKEN, VNPT_SMARTREADER_TOKEN_ID, VNPT_SMARTREADER_TOKEN_KEY), nên không tự bịa thông tin giả. Đã mở khóa Mục 2 để bạn nhập trực tiếp hoặc thêm key VNPT trên Render để bật OCR tự động.'
   };
 }
 

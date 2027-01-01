@@ -695,6 +695,7 @@
       this.inputEl = drawer.querySelector('#lecoAiBotInput');
 
       this.voiceFab.addEventListener('click', () => {
+        VoiceAssistant.unlockMobileAudio();
         if (VoiceAssistant.isRunning) VoiceAssistant.stop();
         else VoiceAssistant.start();
       });
@@ -785,11 +786,14 @@
     selectedDeviceId: '',
     recognition: null,
     activeAudio: null,
+    sharedAudio: null,
     micStream: null,
     audioCtx: null,
     meterRaf: null,
     _wavStopFn: null,
     vnptSttLive: false,
+    vnptTtsLive: false,
+    isMobile: /Android|iPhone|iPad|iPod|Mobi/i.test(navigator.userAgent || ''),
     isRunning: false,
     isListening: false,
     stage: 'idle', // idle | ask_field | confirm_field | final_check
@@ -801,12 +805,38 @@
     // Expose pure helpers for automated testing
     _helpers: { normalizeSpokenValue, parseVietnameseDate, classifyConfirmIntent, titleCaseVietnamese, stripNameFiller, vnWordsToDigits, validateFieldHint },
 
+    // Synchronously unlock HTMLAudioElement inside user tap gesture (required by iOS Safari & Android Chrome)
+    unlockMobileAudio() {
+      try {
+        if (!this.sharedAudio) {
+          this.sharedAudio = new Audio();
+          this.sharedAudio.setAttribute('playsinline', '');
+          this.sharedAudio.preload = 'auto';
+        }
+        // Minimal 1-sample silent PCM WAV data URI to unlock autoplay without audible click
+        const silentWav = 'data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA';
+        if (this.sharedAudio.paused) {
+          this.sharedAudio.src = silentWav;
+          const p = this.sharedAudio.play();
+          if (p && typeof p.catch === 'function') p.catch(() => {});
+        }
+      } catch (_) { /* ignore */ }
+    },
+
     async checkVnptVoiceStatus() {
       try {
         const res = await fetch('/api/ai/status').then((r) => r.json());
         this.vnptSttLive = Boolean(res?.apis?.smartVoiceStt?.configured);
+        this.vnptTtsLive = Boolean(res?.apis?.smartVoiceTts?.configured);
       } catch (_) {
         this.vnptSttLive = false;
+        this.vnptTtsLive = false;
+      }
+      const subEl = document.getElementById('lecoVoiceStatusSub');
+      if (subEl) {
+        subEl.textContent = (this.vnptSttLive && this.vnptTtsLive)
+          ? 'VNPT SmartVoice LIVE • Hỏi & xác nhận từng mục'
+          : 'Chưa nạp VNPT Key trên Server • Chế độ hỗ trợ cơ bản';
       }
     },
 
@@ -837,13 +867,10 @@
       if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
         return { ok: false, reason: 'Trình duyệt chưa hỗ trợ truy cập Micro (getUserMedia). Hãy mở trên Chrome/Edge tại http://localhost:3000 hoặc HTTPS.' };
       }
-      const audioConstraints = {
-        echoCancellation: true,
-        noiseSuppression: true,
-        autoGainControl: true,
-        channelCount: 1
-      };
-      if (this.selectedDeviceId) {
+      const audioConstraints = this.isMobile
+        ? { echoCancellation: true, noiseSuppression: true, autoGainControl: true }
+        : { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 };
+      if (this.selectedDeviceId && !this.isMobile) {
         audioConstraints.deviceId = { exact: this.selectedDeviceId };
       }
       try {
@@ -1019,7 +1046,7 @@
             <div style="width:36px;height:36px;border-radius:11px;background:rgba(255,255,255,0.18);display:flex;align-items:center;justify-content:center;">${SVG_MIC}</div>
             <div>
               <div style="font-weight:800;font-size:0.89rem;">AI Voice - Điền Hồ Sơ Tự Động</div>
-              <div style="font-size:0.7rem;color:#fde68a;">VNPT SmartVoice LIVE • Hỏi &amp; xác nhận từng mục</div>
+              <div id="lecoVoiceStatusSub" style="font-size:0.7rem;color:#fde68a;">VNPT SmartVoice LIVE • Hỏi &amp; xác nhận từng mục</div>
             </div>
           </div>
           <button type="button" class="leco-aibot-iconbtn" id="lecoVoiceCloseBtn" title="Đóng">${SVG_CLOSE}</button>
@@ -1192,6 +1219,10 @@
 
     async speak(text, { forcePlay = false } = {}) {
       this.stopAudioAndMic();
+      // On mobile (iOS Safari / Android), release active mic tracks before playback so speaker stays loud (not earpiece)
+      if (this.isMobile && this.micStream) {
+        this.releaseMicStream();
+      }
       try {
         const res = await fetch('/api/ai/smartvoice/tts', {
           method: 'POST',
@@ -1206,28 +1237,38 @@
             const src = res.audioBase64
               ? `data:${res.mimeType || 'audio/wav'};base64,${res.audioBase64}`
               : res.audioUrl;
-            const audio = new Audio(src);
+            const audio = this.sharedAudio || new Audio();
+            audio.setAttribute('playsinline', '');
+            audio.src = src;
             this.activeAudio = audio;
             audio.onended = done;
             audio.onerror = done;
             // Safety cap so playback never hangs forever
             setTimeout(done, 18000);
-            audio.play().catch(done);
+            const playPromise = audio.play();
+            if (playPromise && typeof playPromise.catch === 'function') {
+              playPromise.catch(done);
+            }
           });
           return;
         }
       } catch (_) { /* fall back to Web Speech TTS */ }
 
+      // Browser TTS fallback ONLY if device genuinely has a Vietnamese (vi-VN) voice - NEVER speak Vietnamese with an English voice!
       if (!('speechSynthesis' in window) || (!forcePlay && !this.isRunning)) return;
+      const voices = window.speechSynthesis.getVoices ? window.speechSynthesis.getVoices() : [];
+      const viVoice = voices.find((v) => /^vi\b|viet/i.test(v.lang || '') || /viet/i.test(v.name || ''));
+      if (!viVoice) {
+        // Avoid English-accent gibberish when server lacks VNPT_AI_ACCESS_TOKEN and OS has no vi-VN voice pack
+        return;
+      }
       await new Promise((resolve) => {
         let settled = false;
         const done = () => { if (!settled) { settled = true; resolve(); } };
         const utt = new SpeechSynthesisUtterance(text);
         utt.lang = 'vi-VN';
+        utt.voice = viVoice;
         utt.rate = 1.02;
-        const voices = window.speechSynthesis.getVoices ? window.speechSynthesis.getVoices() : [];
-        const viVoice = voices.find((v) => /vi|viet/i.test(v.lang || v.name || ''));
-        if (viVoice) utt.voice = viVoice;
         utt.onend = done;
         utt.onerror = done;
         setTimeout(done, Math.min(18000, Math.max(2200, text.length * 75)));
@@ -1385,7 +1426,9 @@
       // 2. Fallback: Browser Web Speech API (only if VNPT STT is not configured)
       const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
       if (!SR) {
-        if (onUnsupported) onUnsupported('Trình duyệt không hỗ trợ nhận diện giọng nói. Vui lòng nhập nhanh vào ô bên dưới.');
+        if (onUnsupported) {
+          onUnsupported('Máy chủ chưa bật VNPT SmartVoice STT (thiếu biến VNPT_* trên Render) và trình duyệt điện thoại này không hỗ trợ Web Speech. Hãy nạp biến VNPT_* lên Render để nói tiếng Việt trên mọi điện thoại, hoặc gõ nhanh vào ô bên dưới.');
+        }
         return;
       }
       try {
@@ -1435,8 +1478,8 @@
       this.stopAudioAndMic();
       this.clearFieldHighlights();
 
-      await this.checkVnptVoiceStatus();
-      await this.ensureMicAccess();
+      // Request mic permission synchronously inside tap gesture (required on mobile iOS/Android) while checking VNPT API status
+      await Promise.all([this.ensureMicAccess(), this.checkVnptVoiceStatus()]);
 
       const { form, fields } = this.discoverFormAndFields();
       this.activeForm = form;
@@ -1585,6 +1628,7 @@
 
       this.bodyEl.querySelector('#lecoVoiceStopNowBtn')?.addEventListener('click', () => this.stopWavCapture(true));
       this.bodyEl.querySelector('#lecoVoiceListenAgain').addEventListener('click', () => {
+        this.unlockMobileAudio();
         this.stopAudioAndMic();
         startMic();
       });
