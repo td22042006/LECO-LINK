@@ -1238,6 +1238,9 @@
               ? `data:${res.mimeType || 'audio/wav'};base64,${res.audioBase64}`
               : res.audioUrl;
             const audio = this.sharedAudio || new Audio();
+            audio.onended = null;
+            audio.onerror = null;
+            try { audio.pause(); } catch (_) {}
             audio.setAttribute('playsinline', '');
             audio.src = src;
             this.activeAudio = audio;

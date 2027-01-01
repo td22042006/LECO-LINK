@@ -1,5 +1,19 @@
+const fs = require('fs');
 const path = require('path');
-require('dotenv').config({ path: path.join(__dirname, '..', '..', '.env') });
+const dotenv = require('dotenv');
+
+const rootDir = path.join(__dirname, '..', '..');
+// Load .env locally and also support Render Secret Files (/etc/secrets/* or root render_vnpt_env.env)
+for (const envFile of [
+  path.join(rootDir, '.env'),
+  path.join(rootDir, 'render_vnpt_env.env'),
+  '/etc/secrets/.env',
+  '/etc/secrets/render_vnpt_env.env'
+]) {
+  if (fs.existsSync(envFile)) {
+    dotenv.config({ path: envFile, override: false });
+  }
+}
 
 module.exports = {
   port: parseInt(process.env.PORT, 10) || 3000,
